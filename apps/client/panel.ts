@@ -46,7 +46,9 @@ export function renderPanel(view: PlayerView, ui: PanelState, send: (c: Command)
     const p = view.players[seat];
     const rolled = view.opening?.rolls[seat].join(', then ');
     const li = el('li', { className: p.seat === view.turn ? 'active' : '' },
-      el('b', {}, view.order ? `${place + 1}. ${p.name}` : p.name), el('span', {}, view.phase === 'order' ? (rolled ? `rolled ${rolled}` : 'yet to roll') : `${p.points}/${WIN_POINTS} pts · ${p.cards} cards · ${p.devCount} dev · ${p.guards} guards${view.devTokens ? ` · ${p.tokens} tokens` : ''}${view.strongestWatch?.seat === p.seat ? ' · strongest watch' : ''}${view.longestRoad?.seat === p.seat ? ' · longest road' : ''}${islandsSettled(view, p.seat) ? ` · ${islandsSettled(view, p.seat)} isle` : ''}`));
+      el('b', {}, view.order ? `${place + 1}. ${p.name}` : p.name),
+      view.phase !== 'order' && el('strong', { className: 'score' }, `${p.points}/${WIN_POINTS} pts`),
+      el('span', {}, view.phase === 'order' ? (rolled ? `rolled ${rolled}` : 'yet to roll') : `${p.cards} cards · ${p.devCount} dev · ${p.guards} guards${view.devTokens ? ` · ${p.tokens} tokens` : ''}${view.strongestWatch?.seat === p.seat ? ' · strongest watch' : ''}${view.longestRoad?.seat === p.seat ? ' · longest road' : ''}${islandsSettled(view, p.seat) ? ` · ${islandsSettled(view, p.seat)} isle` : ''}`));
     li.style.borderLeftColor = cssColour(colourOf(view.players, p.seat));
     return li;
   }));

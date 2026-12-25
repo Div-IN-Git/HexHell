@@ -32,7 +32,7 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
   const spots = { road: roadSpots, ship: shipSpots, settlement: settlementSpots, city: citySpots, capital: capitalSpots, airfield: airfieldSpots };
 
   const cards = el('div', { className: 'cards' }, ...RESOURCES.map((r) =>
-    el('div', { className: `res ${r}${hand[r] ? '' : ' empty'}`, title: `${hand[r]} ${RESOURCE_NAME[r]}` }, icon(r, 30), el('b', {}, String(hand[r])), el('small', {}, RESOURCE_NAME[r]))));
+    el('div', { className: `res ${r}${hand[r] ? '' : ' empty'}`, title: `${hand[r]} ${RESOURCE_NAME[r]}` }, icon(r, 34), !!hand[r] && el('b', {}, `x${hand[r]}`), el('small', {}, RESOURCE_NAME[r]))));
 
   const builds = el('div', { className: 'costs' }, ...(['road', 'ship', 'settlement', 'capital', 'missile', 'dev'] as const).map((kind) => {
     const byToken = kind === 'dev' && !!view.devTokens;
@@ -66,6 +66,16 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
   info.setAttribute('aria-label', 'About development cards');
   builds.append(info);
 
+  return [cards, builds];
+}
+
+/** The drop-down beside the board stays as the player left it across redraws. */
+let devOpen = false;
+
+export function renderDevMenu(view: PlayerView, ui: PanelState, send: (c: Command) => void, redraw: () => void, choose: (c: 'bounty' | 'embargo') => void): HTMLElement {
+  const me = view.players[view.you];
+  const myTurn = view.turn === view.you;
+  const admin = view.admin === view.you;
   const playable = myTurn && (view.phase === 'roll' || view.phase === 'main') && (admin || !view.devPlayed);
   const mine = [...me.dev.map((c) => [c, false] as const), ...me.fresh.map((c) => [c, true] as const)];
   const playCard = (c: DevCard) => {
@@ -74,7 +84,7 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
     ui.mode = ui.mode === 'builder' ? null : 'builder'; // then pick the structure on the board
     redraw();
   };
-  const dev = el('div', { className: 'devs' }, ...mine.map(([c, fresh]) => {
+  const dev = el('div', { className: 'devs' }, ...(mine.length ? [] : [el('p', {}, 'No cards yet')]), ...mine.map(([c, fresh]) => {
     const b = button(`${DEV[c].art} ${DEV[c].name}${c === 'monument' ? ' (+1)' : fresh ? ' (next turn)' : ''}`,
       () => playCard(c), c === 'monument' || fresh || !playable || (c === 'builder' && !brokenSpots(view, view.you).length),
       c === 'builder' && ui.mode === 'builder' ? 'selected' : '');
@@ -82,5 +92,7 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
     return b;
   }));
 
-  return [cards, builds, ...(mine.length ? [dev] : [])];
+  const menu = el('details', { open: devOpen }, el('summary', {}, `Dev cards (${mine.length})`), dev);
+  menu.ontoggle = () => (devOpen = menu.open);
+  return menu;
 }

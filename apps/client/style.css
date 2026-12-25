@@ -121,7 +121,7 @@ button.info { background: #302b25; border-color: #5a5146; }
 :is(#panel, .modal) .offer { background: #4a3f24; }
 
 .backs { display: flex; flex-wrap: wrap; gap: 6px; }
-.modal .backs button.back { width: 46px; height: 66px; border: 3px solid #f6e7c1; border-radius: 8px; background: repeating-linear-gradient(45deg, #8a3b2a 0 6px, #a44a33 6px 12px); animation: deal .35s both; transition: transform .2s; }
+:is(#panel, .modal) .backs button.back { width: 46px; height: 66px; border: 3px solid #f6e7c1; border-radius: 8px; background: repeating-linear-gradient(45deg, transparent 0 7px, #8e1b1b 7px 9px), repeating-linear-gradient(-45deg, transparent 0 7px, #8e1b1b 7px 9px), #5c0a0f; animation: deal .35s both; transition: transform .2s; }
 .modal .backs button.back:hover, .modal .backs button.back:focus-visible { transform: translateY(-8px); }
 .modal .backs button.back.picked { transform: translateY(-10px) rotateY(90deg) scale(1.2); }
 @keyframes deal { from { opacity: 0; translate: 0 40px; scale: .6; } }
@@ -150,3 +150,24 @@ button.swatch { width: 38px; height: 38px; padding: 0; border-radius: 50%; borde
 button.swatch[aria-pressed="true"] { border: 3px solid var(--ink); box-shadow: inset 0 0 0 3px #fff; }
 button.swatch:disabled { opacity: .2; }
 #menu li .dot { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; border: 1px solid #0004; }
+
+/* Score in the player list */
+#panel .players li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; }
+.players .score { font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.players li span { grid-column: 1 / -1; }
+/* Resource count badge */
+.res { position: relative; padding-top: 18px; }
+.res b { position: absolute; top: 3px; right: 3px; min-width: 24px; height: 24px; padding: 0 4px; display: grid; place-items: center; border-radius: 12px; background: #22303c; color: #fff; font: 700 .75rem system-ui, sans-serif; text-transform: none; }
+.res.flip { padding: 24px 0; }
+/* Dev card drop-down, in its own strip to the right of the board */
+#sea { right: 180px; }
+#zoom, #feed { right: 190px; }
+#devbox { position: absolute; top: 10px; right: 8px; width: 164px; max-height: calc(100% - 20px); overflow-y: auto; }
+#devbox details { background: #27221d; color: #ece3d0; border: 1px solid #4a4238; border-radius: 10px; }
+#devbox summary { cursor: pointer; padding: 10px; font-weight: 700; }
+#devbox .devs { display: grid; gap: 6px; padding: 0 8px 8px; }
+#devbox button { background: #37302a; color: inherit; border-color: #4a4238; text-align: left; }
+#devbox button.selected { background: #4a3f24; border-color: #f0c75e; }
+#devbox p { margin: 0; font-size: .85rem; }
+@media (max-width: 800px) { #sea { right: 0; } #zoom { right: auto; left: 60px; } #feed { right: 8px; top: auto; bottom: 8px; } #devbox { width: 140px; } }
+#stage { background: url('./assets/water.jpg') repeat; background-size: 420px; }

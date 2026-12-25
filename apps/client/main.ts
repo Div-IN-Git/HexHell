@@ -3,7 +3,7 @@ import { createBoard } from './board';
 import { colourPicker } from './colours';
 import { clearEffects, rollDice, showGains } from './effects';
 import { icon } from './icons';
-import { renderDevHelp, renderTray, DEV } from './tray';
+import { renderDevHelp, renderDevMenu, renderTray, DEV } from './tray';
 import { button, el, select } from './dom';
 import { renderTrade } from './trade';
 import { diceThrown, playFor, volumeControl, resetMusic } from './sound';
@@ -196,6 +196,7 @@ function redraw() {
   board.show(view, ui.mode);
   const offers = view.offers.filter((o) => o.from !== view!.you && !o.declined.includes(view!.you)).length;
   $('tray').replaceChildren(...renderTray(view, ui, (c) => session!.send(c), redraw, openOverlay, () => openOverlay('help')));
+  $('devbox').replaceChildren(renderDevMenu(view, ui, (c) => session!.send(c), redraw, openOverlay));
   $('tray').querySelector('.costs')!.append(button(offers ? `Trade (${offers} new)` : 'Trade', () => openOverlay('trade'), view.phase === 'over', offers ? 'cost selected' : 'cost'));
   $('panel').replaceChildren(
     ...renderPanel(view, ui, (c) => session!.send(c), redraw, seconds),
@@ -245,6 +246,7 @@ const handlers: Handlers = {
       board.show(null, null);
       openOverlay(null);
       $('tray').replaceChildren();
+      $('devbox').replaceChildren();
       $('panel').replaceChildren(el('p', { className: 'status' }, `Pass the device to ${view.players[view.you].name}`),
         button('Show my cards', () => session!.reveal!(), false, 'primary wide'));
       return;
@@ -281,6 +283,7 @@ function leave() {
   clearEffects($('stage'));
   $('feed').replaceChildren();
   $('tray').replaceChildren();
+  $('devbox').replaceChildren();
 }
 
 let devTokens = false;

@@ -6,7 +6,7 @@ import { icon } from './icons';
 import { renderDevHelp, renderTray, DEV } from './tray';
 import { button, el, select } from './dom';
 import { renderTrade } from './trade';
-import { diceThrown, muteButton, playFor, resetMusic } from './sound';
+import { diceThrown, playFor, volumeControl, resetMusic } from './sound';
 import { renderDiceStats, renderPlayerStats } from './stats';
 import { freshPanel, renderPanel } from './panel';
 import { localSession, onlineSession, type Handlers, type OnlineSession, type Session, type Update } from './session';
@@ -370,5 +370,5 @@ $('zoom-out').onclick = () => setZoom(zoom - 0.25);
 $('overlay').onclick = (e) => { if (e.target === e.currentTarget) openOverlay(null); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay) openOverlay(null); });
 
-document.body.append(muteButton());
+document.body.append(volumeControl());
 showMenu();

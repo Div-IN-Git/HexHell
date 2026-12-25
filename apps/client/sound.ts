@@ -1,6 +1,7 @@
 /** Music and sound effects. Effects come from comparing two views, so local, bot and online games all sound the same. */
 import type { PlayerView } from '../../packages/rules';
 import { SOUNDS } from './assets/sounds';
+import { button, el } from './dom';
 
 const FINAL_MUSIC_POINTS = 10;
 const MUSIC_VOLUME = 0.35;
@@ -9,15 +10,32 @@ const KEY = 'archipelago:muted';
 let muted = false;
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* storage blocked */ }
 
+/** Slider positions from 0 to 1; 1 is the original loudness. */
+const level = (key: string): number => {
+  try {
+    const saved = Number(localStorage.getItem(key) ?? 1);
+    return saved >= 0 && saved <= 1 ? saved : 1;
+  } catch { return 1; }
+};
+const MUSIC_KEY = 'archipelago:music-volume';
+const BLAST_KEY = 'archipelago:blast-volume';
+let musicLevel = level(MUSIC_KEY);
+let blastLevel = level(BLAST_KEY);
+
 const music = new Audio(SOUNDS.music);
 music.loop = true;
-music.volume = MUSIC_VOLUME;
+music.volume = MUSIC_VOLUME * musicLevel;
 let final = false;
 
 /** Browsers refuse to play before the first click or key press, so a refusal is ignored. */
 const start = (audio: HTMLAudioElement) => void audio.play().catch(() => {});
 const resume = () => { if (!muted && !document.hidden && music.paused) start(music); };
-const play = (src: string) => { if (!muted) start(new Audio(src)); };
+const play = (src: string, volume = 1) => {
+  if (muted || !volume) return;
+  const audio = new Audio(src);
+  audio.volume = volume;
+  start(audio);
+};
 
 addEventListener('pointerdown', resume);
 addEventListener('keydown', resume);
@@ -60,27 +78,57 @@ export function playFor(before: PlayerView | null, after: PlayerView) {
   if (placed) play(SOUNDS.settlementRoad);
   if (city) play(SOUNDS.city);
   if (capital) play(SOUNDS.capital);
-  if (bomb) play(SOUNDS.bomb);
+  if (bomb) play(SOUNDS.bomb, blastLevel);
 
   const robbed = (v: PlayerView) => v.stats?.robbed.reduce((sum, n) => sum + n, 0) ?? 0;
   if (robbed(after) > robbed(before)) play(SOUNDS.stealCard);
 }
 
-export function muteButton() {
-  const node = document.createElement('button');
-  node.type = 'button';
-  node.id = 'mute';
-  const label = () => {
-    node.textContent = muted ? '🔇' : '🔊';
-    node.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
+/** One labelled volume slider that remembers its position. */
+function slider(name: string, key: string, value: number, set: (value: number) => void) {
+  const input = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(value * 100)) });
+  const shown = el('output', {}, `${input.value}%`);
+  input.oninput = () => {
+    shown.textContent = `${input.value}%`;
+    set(Number(input.value) / 100);
+    try { localStorage.setItem(key, String(Number(input.value) / 100)); } catch { /* storage blocked */ }
   };
-  node.onclick = () => {
+  return el('label', {}, el('span', {}, name), shown, input);
+}
+
+/** The corner button and the small panel it opens. */
+export function volumeControl() {
+  const mute = button('', () => {
     muted = !muted;
     try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch { /* storage blocked */ }
     if (muted) music.pause();
     else resume();
     label();
+  });
+  const panel = el('div', { id: 'volume-panel', hidden: true },
+    slider('Background music', MUSIC_KEY, musicLevel, (v) => {
+      musicLevel = v;
+      music.volume = MUSIC_VOLUME * v;
+      music.muted = !v; // some phones ignore volume, but do obey mute
+    }),
+    slider('Blast effect', BLAST_KEY, blastLevel, (v) => (blastLevel = v)),
+    mute);
+  const toggle = button('', () => show(!!panel.hidden));
+  toggle.id = 'volume';
+  toggle.setAttribute('aria-label', 'Volume');
+  const show = (open: boolean) => {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
   };
+  const label = () => {
+    toggle.textContent = muted ? '🔇' : '🔊';
+    mute.textContent = muted ? 'Turn sound on' : 'Mute all sound';
+  };
+  music.muted = !musicLevel;
   label();
-  return node;
+  show(false);
+  const root = el('div', {}, toggle, panel);
+  addEventListener('pointerdown', (e) => { if (!root.contains(e.target as Node)) show(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+  return root;
 }

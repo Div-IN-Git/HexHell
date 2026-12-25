@@ -223,8 +223,8 @@ const handlers: Handlers = {
     view = u.view;
     if ((overlay === 'steal' || overlay === 'penalty') && view.phase !== 'blocker') overlay = null;
     queueMicrotask(() => {
-      for (const [v] of struck) board.blast(Number(v));
       if (struck.length) shake($('sea'));
+      for (const [v] of struck) board.blast(Number(v));
       showStolen();
     });
     if (view.phase === 'discard') overlay = null; // discarding happens in the side panel

@@ -43,11 +43,17 @@ export function showGains(feed: HTMLElement, gains: Gain[], names: string[], col
   while (feed.children.length > 8) feed.firstChild!.remove();
 }
 
-/** Jolts the board when a missile lands. Skipped for people who ask for reduced motion. */
+/** A missile hit: the sea and tiles flash, then shake hard and settle. */
 export function shake(node: HTMLElement) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const jolts = [[0, 0], [-14, 8], [12, -10], [-10, -6], [9, 7], [-6, 4], [4, -3], [0, 0]];
-  node.animate(jolts.map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 500, easing: 'linear' });
+  const jolts = [[0, 0], [-34, 18], [30, -24], [-26, -16], [24, 18], [-18, 12], [15, -11], [-11, -7], [8, 6], [-5, 3], [3, -2], [0, 0]];
+  node.animate(jolts.map(([x, y], i) => {
+    const force = 1 - i / (jolts.length - 1); // dies away
+    return {
+      // Slightly enlarged while shaking, so no edge of the sea comes into view.
+      transform: `translate(${x}px, ${y}px) rotate(${(i % 2 ? 1.8 : -1.8) * force}deg) scale(${1 + 0.14 * force})`,
+      filter: `brightness(${i === 1 ? 1.9 : 1})`,
+    };
+  }), { duration: 900, easing: 'linear' });
 }
 
 export function clearEffects(stage: HTMLElement, selector = '.dice') {

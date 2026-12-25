@@ -43,14 +43,14 @@ export function showGains(feed: HTMLElement, gains: Gain[], names: string[], col
   while (feed.children.length > 8) feed.firstChild!.remove();
 }
 
-/** A missile hit: the sea and tiles flash, then shake hard and settle. */
+/** A missile hit: the sea and tiles flash, then shake briefly and settle. */
 export function shake(node: HTMLElement) {
-  const jolts = [[0, 0], [-34, 18], [30, -24], [-26, -16], [24, 18], [-18, 12], [15, -11], [-11, -7], [8, 6], [-5, 3], [3, -2], [0, 0]];
+  const jolts = [[0, 0], [-7, 4], [6, -5], [-5, -3], [5, 4], [-4, 2], [3, -2], [-2, -1], [2, 1], [-1, 1], [1, 0], [0, 0]];
   node.animate(jolts.map(([x, y], i) => {
     const force = 1 - i / (jolts.length - 1); // dies away
     return {
       // Slightly enlarged while shaking, so no edge of the sea comes into view.
-      transform: `translate(${x}px, ${y}px) rotate(${(i % 2 ? 1.8 : -1.8) * force}deg) scale(${1 + 0.14 * force})`,
+      transform: `translate(${x}px, ${y}px) rotate(${(i % 2 ? 0.36 : -0.36) * force}deg) scale(${1 + 0.028 * force})`,
       filter: `brightness(${i === 1 ? 1.9 : 1})`,
     };
   }), { duration: 900, easing: 'linear' });

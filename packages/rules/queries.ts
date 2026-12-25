@@ -31,7 +31,11 @@ const ownSpots = (s: PublicState, keep: (b: Building) => boolean): number[] =>
   Object.entries(s.buildings).filter(([, b]) => keep(b)).map(([v]) => Number(v));
 export const airfieldSpots = (s: PublicState, seat: number): number[] =>
   s.admin !== seat && countPieces(s, seat, 'airfield') >= LIMITS.airfield ? [] : ownSpots(s, (b) => b.seat === seat && b.kind === 'settlement' && !b.hits);
-export const targetSpots = (s: PublicState, seat: number): number[] => ownSpots(s, (b) => b.seat !== seat && !isBroken(b));
+/** A player's last working building can be damaged, but never broken. */
+export const targetSpots = (s: PublicState, seat: number): number[] => {
+  const working = (owner: number) => Object.values(s.buildings).filter((b) => b.seat === owner && !isBroken(b)).length;
+  return ownSpots(s, (b) => b.seat !== seat && !isBroken(b) && (working(b.seat) > 1 || (b.hits ?? 0) + 1 < HITS[b.kind]));
+};
 export const repairSpots = (s: PublicState, seat: number): number[] => ownSpots(s, (b) => b.seat === seat && !!b.hits);
 /** Builder card targets: your own structures that are fully broken. */
 export const brokenSpots = (s: PublicState, seat: number): number[] => ownSpots(s, (b) => b.seat === seat && isBroken(b));

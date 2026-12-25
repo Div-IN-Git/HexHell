@@ -21,6 +21,10 @@ export const freshPanel = (): PanelState => ({ mode: null, give: 'wood', get: 'c
 
 export const cost = (c: Cost) => RESOURCES.filter((r) => c[r]).map((r) => `${c[r]} ${RESOURCE_NAME[r]}`).join(', ');
 
+/** Monument points that only their owner can see until the match ends. */
+const secretPoints = (view: PlayerView, p: PlayerView['players'][number]) =>
+  p.seat === view.you && view.phase !== 'over' ? [...p.dev, ...p.fresh].filter((c) => c === 'monument').length : 0;
+
 export function renderPanel(view: PlayerView, ui: PanelState, send: (c: Command) => void, redraw: () => void, seconds?: number) {
   const me = view.players[view.you];
   const hand = me.hand!;
@@ -48,7 +52,7 @@ export function renderPanel(view: PlayerView, ui: PanelState, send: (c: Command)
     const li = el('li', { className: p.seat === view.turn ? 'active' : '' },
       el('b', {}, view.order ? `${place + 1}. ${p.name}` : p.name),
       view.phase !== 'order' && el('strong', { className: 'score' }, `${p.points}/${WIN_POINTS} pts`),
-      el('span', {}, view.phase === 'order' ? (rolled ? `rolled ${rolled}` : 'yet to roll') : `${p.cards} cards · ${p.devCount} dev · ${p.guards} guards${view.devTokens ? ` · ${p.tokens} tokens` : ''}${view.strongestWatch?.seat === p.seat ? ' · strongest watch' : ''}${view.longestRoad?.seat === p.seat ? ' · longest road' : ''}${islandsSettled(view, p.seat) ? ` · ${islandsSettled(view, p.seat)} isle` : ''}`));
+      el('span', {}, view.phase === 'order' ? (rolled ? `rolled ${rolled}` : 'yet to roll') : `${secretPoints(view, p) ? `${secretPoints(view, p)} of your points hidden from others · ` : ''}${p.cards} cards · ${p.devCount} dev · ${p.guards} guards${view.devTokens ? ` · ${p.tokens} tokens` : ''}${view.strongestWatch?.seat === p.seat ? ' · strongest watch' : ''}${view.longestRoad?.seat === p.seat ? ' · longest road' : ''}${islandsSettled(view, p.seat) ? ` · ${islandsSettled(view, p.seat)} isle` : ''}`));
     li.style.borderLeftColor = cssColour(colourOf(view.players, p.seat));
     return li;
   }));

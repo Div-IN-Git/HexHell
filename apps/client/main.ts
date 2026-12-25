@@ -1,7 +1,7 @@
 import { victimsAt, blockerPenaltyDue, handSize, assignColours, colourOf, cssColour, affordable, citySpots, airfieldSpots, COSTS, RESOURCES, RESOURCE_NAME, type PlayerView, type Resource } from '../../packages/rules';
 import { createBoard } from './board';
 import { colourPicker } from './colours';
-import { clearEffects, rollDice, showGains } from './effects';
+import { clearEffects, rollDice, shake, showGains } from './effects';
 import { icon } from './icons';
 import { renderDevHelp, renderTray, DEV } from './tray';
 import { button, el, select } from './dom';
@@ -224,6 +224,7 @@ const handlers: Handlers = {
     if ((overlay === 'steal' || overlay === 'penalty') && view.phase !== 'blocker') overlay = null;
     queueMicrotask(() => {
       for (const [v] of struck) board.blast(Number(v));
+      if (struck.length) shake($('sea'));
       showStolen();
     });
     if (view.phase === 'discard') overlay = null; // discarding happens in the side panel

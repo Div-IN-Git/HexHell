@@ -43,6 +43,13 @@ export function showGains(feed: HTMLElement, gains: Gain[], names: string[], col
   while (feed.children.length > 8) feed.firstChild!.remove();
 }
 
+/** Jolts the board when a missile lands. Skipped for people who ask for reduced motion. */
+export function shake(node: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const jolts = [[0, 0], [-14, 8], [12, -10], [-10, -6], [9, 7], [-6, 4], [4, -3], [0, 0]];
+  node.animate(jolts.map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 500, easing: 'linear' });
+}
+
 export function clearEffects(stage: HTMLElement, selector = '.dice') {
   if (selector === '.dice') {
     timers.forEach(clearTimeout);

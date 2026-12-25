@@ -1,21 +1,21 @@
 import { generateBoard } from './board';
-import { assignColours, BANK_PER_RESOURCE, COSTS, HAND_LIMIT, LONGEST_ROAD_MIN, MAX_OFFERS_PER_TURN, REPAIR_COSTS, RESOURCE_NAME, RULESET, TERRAIN_RESOURCE, WIN_POINTS } from './config';
+import { assignColours, BANK_PER_RESOURCE, COSTS, HAND_LIMIT, LONGEST_ROAD_MIN, MAX_OFFERS_PER_TURN, REPAIR_COSTS, RESOURCE_NAME, RULESET, TERRAIN_RESOURCE, TOKENS_PER_DEV, WIN_POINTS } from './config';
 import {
-  airfieldSpots, hasAirfield, isBroken, brokenSpots, repairSpots, targetSpots, canPay, capitalSpots, citySpots, shipSpots, emptyHand, handSize, points, roadLength, roadSpots, settlementSpots, setupEdges, setupVertices, tradeRatio, victimsAt,
+  airfieldSpots, hasAirfield, isBroken, brokenSpots, blockerPenaltyDue, repairSpots, targetSpots, canPay, capitalSpots, citySpots, shipSpots, emptyHand, handSize, points, roadLength, roadSpots, settlementSpots, setupEdges, setupVertices, tradeRatio, victimsAt,
 } from './queries';
 import { DEV_CARDS, RESOURCES, type DevCard, type Command, type Cost, type GameEvent, type GameState, type Player, type Resource, type Rng } from './types';
 
 export type Result = { ok: true; state: GameState; events: GameEvent[] } | { ok: false; error: string };
 
-export function createGame(names: string[], rng: Rng, wanted: unknown[] = []): GameState {
+export function createGame(names: string[], rng: Rng, wanted: unknown[] = [], devTokens = false): GameState {
   if (names.length < 2 || names.length > 4) throw new Error('This version supports 2 to 4 players');
   const board = generateBoard(rng);
   const colours = assignColours(names.map((_, seat) => wanted[seat]));
   const bank = emptyHand();
   for (const r of RESOURCES) bank[r] = BANK_PER_RESOURCE;
   return {
-    version: 0, ruleset: RULESET, board,
-    players: names.map((name, seat) => ({ seat, name, colour: colours[seat], hand: emptyHand(), dev: [], fresh: [], guards: 0, missiles: 0 })),
+    version: 0, ruleset: RULESET, devTokens, board,
+    players: names.map((name, seat) => ({ seat, name, colour: colours[seat], hand: emptyHand(), dev: [], fresh: [], guards: 0, missiles: 0, tokens: 0 })),
     deck: DEV_CARDS.flatMap((c) => Array<DevCard>({ guard: 14, road: 2, bounty: 2, embargo: 2, builder: 2, monument: 5 }[c]).fill(c)),
     devPlayed: false, launched: false, freeRoads: 0, returnPhase: 'main', strongestWatch: null,
     bank, buildings: {}, roads: {}, ships: {},
@@ -187,6 +187,7 @@ function run(state: GameState, seat: number, command: Command, rng: Rng, events:
       state.blocker = command.tile;
       const after = state.returnPhase;
       state.returnPhase = 'main';
+      if (state.devTokens) awardTokens(state, player, command.tile, command.discard, events);
       const victims = victimsAt(state, command.tile, seat, state.players.map((p) => handSize(p.hand)));
       if (victims.length) {
         need(command.victim !== null && victims.includes(command.victim), 'Choose who to take a card from');
@@ -355,7 +356,11 @@ function run(state: GameState, seat: number, command: Command, rng: Rng, events:
     case 'buyDev': {
       inMain();
       need(state.deck.length, 'No development cards are left');
-      pay(state, player, COSTS.dev);
+      if (!state.devTokens) pay(state, player, COSTS.dev);
+      else if (state.admin !== seat) {
+        need((player.tokens ?? 0) >= TOKENS_PER_DEV, `You need ${TOKENS_PER_DEV} dev tokens`);
+        player.tokens! -= TOKENS_PER_DEV;
+      }
       const [card] = state.deck.splice(rng(state.deck.length), 1);
       player.fresh.push(card);
       events.push({ text: `${name} bought a development card`, secret: { seats: [seat], text: `You drew: ${card === 'road' ? 'road crew' : card}` } });
@@ -400,6 +405,26 @@ function run(state: GameState, seat: number, command: Command, rng: Rng, events:
     }
     default:
       need(false, 'Unknown command');
+  }
+}
+
+/**
+ * Everyone with a building on the blocked tile earns one token. Blocking yourself
+ * earns two, for the price of one resource card; with no cards it earns nothing.
+ */
+function awardTokens(state: GameState, mover: Player, tile: number, discard: Resource | undefined, events: GameEvent[]) {
+  const owners = new Set(state.board.tiles[tile].vertices.flatMap((v) => state.buildings[v]?.seat ?? []));
+  for (const seat of owners) {
+    const owner = state.players[seat];
+    let gained = 1;
+    if (owner === mover) {
+      if (!blockerPenaltyDue(state, seat, tile, handSize(owner.hand))) continue;
+      need(discard && RESOURCES.includes(discard) && owner.hand[discard] > 0, 'Choose a card to discard');
+      move(owner.hand, state.bank, { [discard]: 1 });
+      gained = 2;
+    }
+    owner.tokens = (owner.tokens ?? 0) + gained;
+    events.push({ text: `${owner.name} got ${gained} dev token${gained > 1 ? 's and discarded 1 card' : ''}` });
   }
 }
 

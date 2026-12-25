@@ -138,6 +138,10 @@ export const victimsAt = (s: PublicState, tile: number, mover: number, handSizes
   ),
 ];
 
+/** Blocking your own tile costs a card (and pays two tokens) if you have one to give. */
+export const blockerPenaltyDue = (s: PublicState, seat: number, tile: number, cards: number): boolean =>
+  cards > 0 && s.board.tiles[tile].vertices.some((v) => s.buildings[v]?.seat === seat);
+
 /** Expected production strength of a corner, used by bots. */
 export function vertexValue(s: PublicState, v: number): number {
   const tiles = s.board.vertices[v].tiles.map((t) => s.board.tiles[t]);

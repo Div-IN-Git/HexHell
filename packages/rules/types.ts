@@ -14,7 +14,7 @@ export interface Building { seat: number; kind: 'settlement' | 'city' | 'capital
 export const DEV_CARDS = ['guard', 'road', 'bounty', 'embargo', 'builder', 'monument'] as const;
 export type DevCard = (typeof DEV_CARDS)[number];
 /** `fresh` cards were bought this turn and cannot be played yet. */
-export interface Player { seat: number; name: string; colour?: number; hand: Hand; dev: DevCard[]; fresh: DevCard[]; guards: number; missiles: number }
+export interface Player { seat: number; name: string; colour?: number; hand: Hand; dev: DevCard[]; fresh: DevCard[]; guards: number; missiles: number; tokens?: number }
 export interface Offer { id: number; from: number; give: Cost; want: Cost; declined: number[] }
 
 /** Per-seat arrays are indexed by seat. */
@@ -25,6 +25,8 @@ export type Phase = 'order' | 'setup' | 'roll' | 'discard' | 'blocker' | 'main' 
 export interface GameState {
   version: number;
   ruleset: string;
+  /** Dev cards are bought with tokens from blocker hits instead of resources. */
+  devTokens?: boolean;
   board: Board;
   players: Player[];
   bank: Hand;
@@ -63,7 +65,7 @@ export type Command =
   | { type: 'placeSetupRoad'; edge: number }
   | { type: 'roll' }
   | { type: 'discard'; cards: Cost }
-  | { type: 'moveBlocker'; tile: number; victim: number | null }
+  | { type: 'moveBlocker'; tile: number; victim: number | null; discard?: Resource }
   | { type: 'buildRoad'; edge: number }
   | { type: 'buildSettlement'; vertex: number }
   | { type: 'buildCity'; vertex: number }

@@ -13,6 +13,10 @@ button, select, input { font: inherit; color: var(--ink); background: #fff; bord
 button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--sea); }
 button.primary { background: var(--sea); border-color: var(--sea); color: #fff; font-weight: 700; }
+button.toggle[aria-pressed="true"] { background: #ffe9a8; border: 2px solid var(--ink); }
+button.toggle { margin-top: 12px; width: 100%; }
+.gear polygon { fill: #6d655a; }
+.gear polygon.have { fill: #f0c75e; }
 button.wide { width: 100%; margin-top: 10px; }
 button.build { display: grid; text-transform: capitalize; flex: 1; } button.build small { text-transform: none; font-size: .7rem; }
 button.selected { border: 2px solid var(--ink); background: #ffe9a8; }

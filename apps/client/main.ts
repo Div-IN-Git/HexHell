@@ -1,4 +1,4 @@
-import { victimsAt, assignColours, colourOf, cssColour, affordable, citySpots, airfieldSpots, COSTS, RESOURCES, RESOURCE_NAME, type PlayerView, type Resource } from '../../packages/rules';
+import { victimsAt, blockerPenaltyDue, handSize, assignColours, colourOf, cssColour, affordable, citySpots, airfieldSpots, COSTS, RESOURCES, RESOURCE_NAME, type PlayerView, type Resource } from '../../packages/rules';
 import { createBoard } from './board';
 import { colourPicker } from './colours';
 import { clearEffects, rollDice, showGains } from './effects';
@@ -22,14 +22,14 @@ let seconds: number | undefined;
 let ui = freshPanel();
 let log: string[] = [];
 
-type Overlay = 'trade' | 'dice' | 'players' | 'help' | 'bounty' | 'embargo' | 'upgrade' | 'steal' | 'reveal' | null;
+type Overlay = 'trade' | 'dice' | 'players' | 'help' | 'bounty' | 'embargo' | 'upgrade' | 'steal' | 'reveal' | 'penalty' | null;
 /** Set between picking a face-down card and learning what it was. */
 let stealing: { hand: Record<Resource, number>; from: string } | null = null;
 let stolen: { resource: Resource; from: string } | null = null;
 let upgradeAt = 0;
 let picks: Resource[] = [];
 let overlay: Overlay = null;
-const TITLES = { trade: 'Trade', dice: 'Dice statistics', players: 'Player statistics', help: 'Development cards', bounty: DEV.bounty.name, embargo: DEV.embargo.name, upgrade: 'Upgrade settlement', steal: 'Pick a card to steal', reveal: 'You stole a card' };
+const TITLES = { trade: 'Trade', dice: 'Dice statistics', players: 'Player statistics', help: 'Development cards', bounty: DEV.bounty.name, embargo: DEV.embargo.name, upgrade: 'Upgrade settlement', steal: 'Pick a card to steal', reveal: 'You stole a card', penalty: 'Block your own tile' };
 
 function openOverlay(next: Overlay) {
   overlay = next;
@@ -45,9 +45,10 @@ function drawOverlay() {
   const close = button('✕', () => openOverlay(null), false, 'close');
   close.setAttribute('aria-label', 'Close');
   const body = overlay === 'trade' ? renderTrade(view, ui, (c) => session!.send(c), redraw)
-    : overlay === 'help' ? renderDevHelp()
+    : overlay === 'help' ? renderDevHelp(view.devTokens)
     : overlay === 'bounty' || overlay === 'embargo' ? renderChoice(overlay)
     : overlay === 'steal' ? renderSteal()
+    : overlay === 'penalty' ? renderPenalty()
     : overlay === 'reveal' ? renderReveal()
     : overlay === 'upgrade' ? renderUpgrade()
     : overlay === 'dice' ? renderDiceStats(view) : renderPlayerStats(view);
@@ -85,6 +86,30 @@ function renderUpgrade() {
     choice('✈️ Airfield (−2 points, fires missiles)', 'airfield', airfieldSpots(v, v.you), 'buildAirfield'));
 }
 
+/** Blocking your own tile: choose the card to give up, or close to pick another tile. */
+function renderPenalty() {
+  const v = view!;
+  const hand = v.players[v.you].hand!;
+  return el('div', {}, el('p', {}, 'You get 2 dev tokens. Choose 1 card to discard.'),
+    el('div', { className: 'box' }, ...RESOURCES.filter((r) => hand[r]).map((r) =>
+      button(`${RESOURCE_NAME[r]} (${hand[r]})`, () => {
+        ui.blockerDiscard = r;
+        openOverlay(null);
+        finishBlocker(ui.blockerTile!);
+      }))));
+}
+
+/** Choose a victim if there is one, otherwise move the blocker straight away. */
+function finishBlocker(tile: number) {
+  const v = view!;
+  ui.blockerTile = tile;
+  if (victimsAt(v, tile, v.you, v.players.map((p) => p.cards)).length) {
+    stealing = null;
+    openOverlay('steal');
+    redraw();
+  } else session?.send({ type: 'moveBlocker', tile, victim: null, discard: ui.blockerDiscard });
+}
+
 /** One line of face-down cards for each player the blocker touches. */
 function renderSteal() {
   const v = view!;
@@ -96,9 +121,11 @@ function renderSteal() {
       el('div', { className: 'backs' }, ...Array.from({ length: v.players[seat].cards }, (_, i) => {
         const card = button('', () => {
           if (stealing) return;
-          stealing = { hand: { ...v.players[v.you].hand! }, from: v.players[seat].name };
+          const before = { ...v.players[v.you].hand! };
+          if (ui.blockerDiscard) before[ui.blockerDiscard]--; // so stealing the same resource still shows
+          stealing = { hand: before, from: v.players[seat].name };
           card.classList.add('picked');
-          setTimeout(() => session?.send({ type: 'moveBlocker', tile, victim: seat }), 350);
+          setTimeout(() => session?.send({ type: 'moveBlocker', tile, victim: seat, discard: ui.blockerDiscard }), 350);
         }, false, 'back');
         card.style.animationDelay = `${n++ * 60}ms`;
         card.setAttribute('aria-label', `Card ${i + 1} of ${v.players[seat].name}`);
@@ -157,12 +184,10 @@ const board = createBoard($('board'), {
   edge: (edge) => session?.send({ type: view?.phase === 'setup' ? 'placeSetupRoad' : view?.freeRoads ? 'buildRoad' : ui.mode === 'ship' ? 'buildShip' : 'buildRoad', edge }),
   tile: (tile) => {
     if (!view) return;
-    if (victimsAt(view, tile, view.you, view.players.map((p) => p.cards)).length) {
-      ui.blockerTile = tile;
-      stealing = null;
-      openOverlay('steal');
-      redraw();
-    } else session?.send({ type: 'moveBlocker', tile, victim: null });
+    ui.blockerDiscard = undefined;
+    ui.blockerTile = tile;
+    if (view.devTokens && blockerPenaltyDue(view, view.you, tile, handSize(view.players[view.you].hand!))) openOverlay('penalty');
+    else finishBlocker(tile);
   },
 });
 
@@ -196,7 +221,7 @@ const handlers: Handlers = {
     const struck = view ? Object.entries(u.view.buildings).filter(([v, b]) => (b.hits ?? 0) > (view!.buildings[Number(v)]?.hits ?? 0)) : [];
     playFor(view, u.view);
     view = u.view;
-    if (overlay === 'steal' && view.phase !== 'blocker') overlay = null;
+    if ((overlay === 'steal' || overlay === 'penalty') && view.phase !== 'blocker') overlay = null;
     queueMicrotask(() => {
       for (const [v] of struck) board.blast(Number(v));
       showStolen();
@@ -258,6 +283,8 @@ function leave() {
   $('tray').replaceChildren();
 }
 
+let devTokens = false;
+
 /** Kept between visits to the home screen; one per person on this device. */
 let colours = assignColours([undefined, undefined, undefined, undefined]);
 
@@ -267,6 +294,12 @@ function showMenu() {
   const menu = $('menu');
   menu.hidden = false;
 
+  const tokenToggle = button('', () => { devTokens = !devTokens; labelToggle(); }, false, 'toggle');
+  const labelToggle = () => {
+    tokenToggle.textContent = `Dev token: ${devTokens ? 'Enabled' : 'Disabled'}`;
+    tokenToggle.setAttribute('aria-pressed', String(devTokens));
+  };
+  labelToggle();
   let humans = '1';
   let bots = '3';
   const pickers = el('div', { className: 'pickers' });
@@ -288,7 +321,7 @@ function showMenu() {
       const b = Math.min(Number(bots), 4 - h);
       if (h + b < 2) return handlers.problem('A game needs at least two players');
       leave();
-      session = localSession(h, b, handlers, colours.slice(0, h));
+      session = localSession(h, b, handlers, colours.slice(0, h), devTokens);
     }, false, 'primary wide'));
 
   const name = el('input', { placeholder: 'Your name', maxLength: 16 });
@@ -303,17 +336,19 @@ function showMenu() {
       joinRoom(room, name.value, colours[0]);
     }, false, 'primary wide'));
 
-  menu.replaceChildren(el('h1', {}, 'Archipelago'), el('p', {}, 'Settle the island. Sail to the small islands. First to 12 points on their own turn wins.'), local,
+  menu.replaceChildren(el('h1', {}, 'Archipelago'), el('p', {}, 'Settle the island. Sail to the small islands. First to 12 points on their own turn wins.'),
+    tokenToggle, el('p', { className: 'meta' }, 'When enabled, dev cards cost 3 tokens from blocker hits instead of resources. Online, the room creator’s setting applies.'), local,
     OFFLINE_ONLY ? el('p', { className: 'meta' }, 'Online rooms need the game server from the project download.') : online);
 }
 
 function joinRoom(code: string, name: string, colour: number) {
-  const online: OnlineSession = onlineSession(SERVER, code, name, colour, {
+  const online: OnlineSession = onlineSession(SERVER, code, name, colour, devTokens, {
     ...handlers,
     lobby(l) {
       let bots = '0';
       $('menu').replaceChildren(el('h1', {}, `Room ${l.code}`),
         el('p', {}, `Invite friends with this link: ${location.origin}${location.pathname}?room=${l.code}`),
+        el('p', {}, `Dev token: ${l.devTokens ? 'Enabled' : 'Disabled'}`),
         el('ul', {}, ...l.names.map((n, i) => {
           const dot = el('span', { className: 'dot' });
           dot.style.background = cssColour(l.colours[i]);

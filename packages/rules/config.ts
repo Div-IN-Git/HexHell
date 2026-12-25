@@ -19,6 +19,8 @@ export const REPAIR_COSTS = {
   capital: { wheat: 1, coal: 1, copper: 1 },
   airfield: { iron: 1, coal: 1 },
 } satisfies Record<string, Cost>;
+/** Dev token matches: tokens needed for one development card. */
+export const TOKENS_PER_DEV = 3;
 export const WIN_POINTS = 12;
 export const BANK_PER_RESOURCE = 19;
 export const HAND_LIMIT = 9;

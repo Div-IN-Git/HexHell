@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { GameState } from '../../packages/rules';
 
 export interface Seat { name: string; token: string | null; bot: boolean; colour?: number }
-export interface SavedMatch { seats: Seat[]; state: GameState | null }
+export interface SavedMatch { seats: Seat[]; state: GameState | null; devTokens?: boolean }
 
 const DIR = process.env.DATA_DIR ?? 'data';
 const file = (code: string) => `${DIR}/${code}.json`;

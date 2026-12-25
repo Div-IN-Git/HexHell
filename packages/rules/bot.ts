@@ -1,7 +1,7 @@
 /** A simple greedy player. It only reads what a human in that seat could see. */
 import { REPAIR_COSTS, COSTS } from './config';
 import {
-  repairSpots, affordable, canPay, capitalSpots, citySpots, isCrossing, isLandEdge, ownsRoute, roadSpots, shipSpots, spotIsOpen, settlementSpots, setupEdges, setupVertices, tradeRatio, vertexValue, victimsAt, handSize,
+  repairSpots, affordable, canPay, capitalSpots, citySpots, isCrossing, isLandEdge, ownsRoute, roadSpots, shipSpots, spotIsOpen, blockerPenaltyDue, settlementSpots, setupEdges, setupVertices, tradeRatio, vertexValue, victimsAt, handSize,
 } from './queries';
 import { RESOURCES, type Command, type Cost, type Resource } from './types';
 import type { PlayerView } from './view';
@@ -59,7 +59,8 @@ export function botCommand(view: PlayerView): Command | null {
         return sum + (b.seat === seat ? -3 : 1) * Math.max(weight, 0) * (1 + view.players[b.seat].points / 10);
       }, 0))!;
     const victim = best(victimsAt(view, tile.id, seat, sizes), (s) => view.players[s].points) ?? null;
-    return { type: 'moveBlocker', tile: tile.id, victim };
+    const discard = view.devTokens && blockerPenaltyDue(view, seat, tile.id, handSize(hand)) ? best([...RESOURCES], (r) => hand[r]) : undefined;
+    return { type: 'moveBlocker', tile: tile.id, victim, discard };
   }
 
   const can = affordable(hand);

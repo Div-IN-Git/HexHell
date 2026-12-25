@@ -39,7 +39,7 @@ export class MatchRoom extends Room {
     this.clock.setInterval(() => this.tick(), BOT_MS);
   }
 
-  onJoin(client: Client, options: { name?: unknown; token?: unknown; colour?: unknown }) {
+  onJoin(client: Client, options: { name?: unknown; token?: unknown; colour?: unknown; devTokens?: unknown }) {
     const token = typeof options.token === 'string' && options.token.length >= 16 ? options.token : null;
     if (!token) throw new Error('Missing session token');
     let seat = this.match.seats.findIndex((s) => s.token === token);
@@ -47,6 +47,7 @@ export class MatchRoom extends Room {
       if (this.match.state) throw new Error('This match has already started');
       if (this.match.seats.length >= 4) throw new Error('This room is full');
       const name = String(options.name ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16);
+      if (!this.match.seats.length) this.match.devTokens = options.devTokens === true; // the creator decides
       seat = this.match.seats.push({ name: name || `Player ${this.match.seats.length + 1}`, token, bot: false }) - 1;
       // Earlier players keep theirs; a colour already taken is swapped for a free one.
       this.match.seats[seat].colour = assignColours([...this.match.seats.slice(0, seat).map((s) => s.colour), options.colour])[seat];
@@ -89,7 +90,7 @@ export class MatchRoom extends Room {
       this.match.seats.push({ name: `Bot ${i + 1}`, token: null, bot: true });
     }
     if (this.match.seats.length < 2) return void client.send('problem', 'Add at least one bot or wait for a player');
-    this.match.state = createGame(this.match.seats.map((s) => s.name), rng, this.match.seats.map((s) => s.colour));
+    this.match.state = createGame(this.match.seats.map((s) => s.name), rng, this.match.seats.map((s) => s.colour), this.match.devTokens);
     save(this.code, this.match);
     this.broadcastState([{ text: 'The match has started' }]);
   }
@@ -152,7 +153,7 @@ export class MatchRoom extends Room {
     for (const client of this.clients) {
       const seat = this.seatOf.get(client.sessionId);
       if (seat === undefined) continue;
-      if (!state) client.send('lobby', { code: this.code, you: seat, names: this.match.seats.map((s) => s.name), colours: assignColours(this.match.seats.map((s) => s.colour)) });
+      if (!state) client.send('lobby', { code: this.code, you: seat, names: this.match.seats.map((s) => s.name), colours: assignColours(this.match.seats.map((s) => s.colour)), devTokens: !!this.match.devTokens });
       else client.send('view', { view: viewFor(state, seat), log: eventsFor(events, seat), gains: gainsFor(events, seat), secondsLeft: Math.max(0, Math.round((this.deadline - Date.now()) / 1000)) });
     }
   }

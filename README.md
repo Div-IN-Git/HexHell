@@ -47,6 +47,7 @@ All audio is in `apps/client/assets/sounds/`. To change one, replace the file wi
 - Roads and ships form one network, so you can go from road to ship to road without a building in between.
 - A 7 makes anyone holding more than 9 cards discard half, then the roller moves the blocker and takes a card.
 - The Builder development card (🔨, 2 in the deck) rebuilds one of your broken structures for free.
+- **Dev token** (home menu, off by default): dev cards cost 3 tokens instead of resources. You get 1 when the blocker lands on a tile with your building. Block your own tile to get 2 and discard 1 card. Applies to 7s and Guards.
 - Longest road (5 or more, ships included) is worth 2 points.
 - Bank trades are 4:1, or 3:1 / 2:1 with a harbour. Player offers can be any amounts of any resources.
 - Online turns have 90 seconds. A player away for 2 minutes is played by a bot until they return.

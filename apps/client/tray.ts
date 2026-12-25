@@ -1,10 +1,10 @@
 /** The bottom bar: resource cards, build costs and development cards. */
 import {
-  affordable, airfieldSpots, brokenSpots, hasAirfield, repairSpots, targetSpots, REPAIR_COSTS, capitalSpots, citySpots, roadSpots, settlementSpots, shipSpots, COSTS, DEV_CARDS, RESOURCES, RESOURCE_NAME,
+  affordable, airfieldSpots, brokenSpots, hasAirfield, repairSpots, targetSpots, REPAIR_COSTS, capitalSpots, citySpots, roadSpots, settlementSpots, shipSpots, COSTS, DEV_CARDS, RESOURCES, TOKENS_PER_DEV, RESOURCE_NAME,
   type Command, type DevCard, type PlayerView,
 } from '../../packages/rules';
 import { button, el } from './dom';
-import { icon } from './icons';
+import { gear, icon } from './icons';
 import type { PanelState } from './panel';
 
 export const DEV: Record<DevCard, { art: string; name: string; text: string }> = {
@@ -16,8 +16,10 @@ export const DEV: Record<DevCard, { art: string; name: string; text: string }> =
   monument: { art: '🗿', name: 'Monument', text: 'Worth 1 victory point. It stays hidden and counts automatically.' },
 };
 
-export const renderDevHelp = () => el('div', {},
-  el('p', {}, 'Costs 1 wheat, 1 iron and 1 wool. You draw a random card. Play one per turn, before or after rolling, but not on the turn you bought it.'),
+export const renderDevHelp = (tokens = false) => el('div', {},
+  el('p', {}, (tokens
+    ? 'Costs 3 dev tokens. You get 1 when the blocker lands on a tile where you have a building. Block your own tile to get 2, but you must discard 1 card (no card, no tokens). Guard moves count too.'
+    : 'Costs 1 wheat, 1 iron and 1 wool.') + ' You draw a random card. Play one per turn, before or after rolling, but not on the turn you bought it.'),
   el('div', { className: 'devgrid' }, ...DEV_CARDS.map((c) => el('article', {}, el('h3', {}, `${DEV[c].art} ${DEV[c].name}`), el('p', {}, DEV[c].text)))));
 
 export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) => void, redraw: () => void, choose: (c: 'bounty' | 'embargo') => void, help: () => void): HTMLElement[] {
@@ -33,7 +35,8 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
     el('div', { className: `res ${r}${hand[r] ? '' : ' empty'}`, title: `${hand[r]} ${RESOURCE_NAME[r]}` }, icon(r, 30), el('b', {}, String(hand[r])), el('small', {}, RESOURCE_NAME[r]))));
 
   const builds = el('div', { className: 'costs' }, ...(['road', 'ship', 'settlement', 'capital', 'missile', 'dev'] as const).map((kind) => {
-    const off = !main || !(admin || can[kind]) || (kind === 'dev' ? !view.deckCount : kind === 'missile' ? !hasAirfield(view, view.you) : !spots[kind](view, view.you).length);
+    const byToken = kind === 'dev' && !!view.devTokens;
+    const off = !main || !(admin || (byToken ? me.tokens >= TOKENS_PER_DEV : can[kind])) || (kind === 'dev' ? !view.deckCount : kind === 'missile' ? !hasAirfield(view, view.you) : !spots[kind](view, view.you).length);
     const b = button('', () => {
       if (kind === 'dev') return send({ type: 'buyDev' });
       if (kind === 'missile') return send({ type: 'buildMissile' });
@@ -43,7 +46,8 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
     // One chip per card needed, lit for each one you hold.
     const chips = RESOURCES.flatMap((r) => Array.from({ length: (COSTS[kind] as Partial<Record<string, number>>)[r] ?? 0 }, (_, i) =>
       el('i', { className: i < hand[r] ? 'have' : '', title: RESOURCE_NAME[r] }, icon(r, 18))));
-    b.append(el('b', {}, kind === 'dev' ? 'Dev card' : kind), el('span', {}, ...chips));
+    b.append(el('b', {}, kind === 'dev' ? 'Dev card' : kind), el('span', {}, ...(byToken ? [gear(me.tokens), `${me.tokens}/${TOKENS_PER_DEV}`] : chips)));
+    if (byToken) b.title = `${me.tokens} dev tokens. A card costs ${TOKENS_PER_DEV}.`;
     return b;
   }));
   const aim = (mode: 'launch' | 'repair', label: string, off: boolean, title: string) => {

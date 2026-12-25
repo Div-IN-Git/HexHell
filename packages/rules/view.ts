@@ -3,7 +3,7 @@ import type { DevCard, Gain, GameEvent, GameState, Hand } from './types';
 
 export type PlayerView = Omit<GameState, 'players' | 'deck'> & {
   you: number;
-  players: { seat: number; name: string; colour?: number; cards: number; points: number; hand: Hand | null; guards: number; missiles: number; devCount: number; dev: DevCard[]; fresh: DevCard[] }[];
+  players: { seat: number; name: string; colour?: number; cards: number; points: number; hand: Hand | null; guards: number; missiles: number; tokens: number; devCount: number; dev: DevCard[]; fresh: DevCard[] }[];
   deckCount: number;
 };
 
@@ -15,7 +15,7 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     you: seat,
     deckCount: deck.length,
     players: players.map((p) => ({
-      seat: p.seat, name: p.name, colour: p.colour, cards: handSize(p.hand), guards: p.guards, missiles: p.missiles, devCount: p.dev.length + p.fresh.length,
+      seat: p.seat, name: p.name, colour: p.colour, cards: handSize(p.hand), guards: p.guards, missiles: p.missiles, tokens: p.tokens ?? 0, devCount: p.dev.length + p.fresh.length,
       // Monuments stay hidden from others until the match ends.
       points: points(state, p.seat) + (p.seat === seat || state.phase === 'over' ? [...p.dev, ...p.fresh].filter((c) => c === 'monument').length : 0),
       dev: p.seat === seat ? [...p.dev] : [], fresh: p.seat === seat ? [...p.fresh] : [],

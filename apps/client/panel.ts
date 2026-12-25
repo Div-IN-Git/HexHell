@@ -35,6 +35,7 @@ export function renderPanel(view: PlayerView, ui: PanelState, send: (c: Command)
     : !myTurn ? `${who} is playing`
     : view.phase === 'setup' ? `Place your ${view.setupVertex === null ? 'settlement' : 'road'} on a white dot`
     : view.freeRoads ? `Road crew: place ${view.freeRoads} free road(s)`
+    : ui.mode === 'builder' ? 'Builder: pick a broken structure to rebuild'
     : view.phase === 'roll' ? 'Your turn: roll the dice'
     : view.phase === 'blocker' ? 'Move the blocker: pick a tile'
     : ui.mode ? `Pick a white dot for your ${ui.mode}` : 'Trade, build or end your turn';

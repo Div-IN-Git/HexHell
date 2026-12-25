@@ -1,6 +1,6 @@
 /** The bottom bar: resource cards, build costs and development cards. */
 import {
-  affordable, airfieldSpots, hasAirfield, repairSpots, targetSpots, REPAIR_COSTS, capitalSpots, citySpots, roadSpots, settlementSpots, shipSpots, COSTS, DEV_CARDS, RESOURCES, RESOURCE_NAME,
+  affordable, airfieldSpots, brokenSpots, hasAirfield, repairSpots, targetSpots, REPAIR_COSTS, capitalSpots, citySpots, roadSpots, settlementSpots, shipSpots, COSTS, DEV_CARDS, RESOURCES, RESOURCE_NAME,
   type Command, type DevCard, type PlayerView,
 } from '../../packages/rules';
 import { button, el } from './dom';
@@ -12,6 +12,7 @@ export const DEV: Record<DevCard, { art: string; name: string; text: string }> =
   road: { art: '🛤️', name: 'Road Crew', text: 'Place 2 roads for free. They follow the normal road rules.' },
   bounty: { art: '🎁', name: 'Bounty', text: 'Take any 2 resource cards from the bank. They can be the same resource.' },
   embargo: { art: '⚖️', name: 'Embargo', text: 'Name a resource. Every other player gives you all of their cards of it.' },
+  builder: { art: '🔨', name: 'Builder', text: 'Rebuild one of your broken structures for free: a settlement, city, capital or airfield.' },
   monument: { art: '🗿', name: 'Monument', text: 'Worth 1 victory point. It stays hidden and counts automatically.' },
 };
 
@@ -63,9 +64,16 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
 
   const playable = myTurn && (view.phase === 'roll' || view.phase === 'main') && (admin || !view.devPlayed);
   const mine = [...me.dev.map((c) => [c, false] as const), ...me.fresh.map((c) => [c, true] as const)];
+  const playCard = (c: DevCard) => {
+    if (c === 'bounty' || c === 'embargo') return choose(c);
+    if (c !== 'builder') return send({ type: 'playDev', card: c });
+    ui.mode = ui.mode === 'builder' ? null : 'builder'; // then pick the structure on the board
+    redraw();
+  };
   const dev = el('div', { className: 'devs' }, ...mine.map(([c, fresh]) => {
     const b = button(`${DEV[c].art} ${DEV[c].name}${c === 'monument' ? ' (+1)' : fresh ? ' (next turn)' : ''}`,
-      () => (c === 'bounty' || c === 'embargo' ? choose(c) : send({ type: 'playDev', card: c })), c === 'monument' || fresh || !playable);
+      () => playCard(c), c === 'monument' || fresh || !playable || (c === 'builder' && !brokenSpots(view, view.you).length),
+      c === 'builder' && ui.mode === 'builder' ? 'selected' : '');
     b.title = DEV[c].text;
     return b;
   }));

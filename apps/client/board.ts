@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TERRAIN_RESOURCE } from '../../packages/rules';
 import { ART } from './assets';
-import { setupEdges, setupVertices, roadSpots, shipSpots, settlementSpots, citySpots, capitalSpots, airfieldSpots, targetSpots, repairSpots, isBroken, isCrossing, pips, RESOURCE_NAME, PLAYER_COLOURS, colourOf, type PlayerView, type Terrain } from '../../packages/rules';
+import { setupEdges, setupVertices, roadSpots, shipSpots, settlementSpots, citySpots, capitalSpots, airfieldSpots, targetSpots, repairSpots, brokenSpots, isBroken, isCrossing, pips, RESOURCE_NAME, PLAYER_COLOURS, colourOf, type PlayerView, type Terrain } from '../../packages/rules';
 
 /** Colours that have their own boat picture. The rest are repainted from the red boat. */
 const BOAT_ART: Record<number, keyof typeof ART> = { 0: 'boat0', 1: 'boat1', 3: 'boat2', 6: 'boat3' };
@@ -9,7 +9,7 @@ const paint = (seat: number, view: PlayerView) => PLAYER_COLOURS[colourOf(view.p
 const LAND: Record<Terrain, number> = { forest: 0x2f7d4a, hills: 0xc4673d, mountains: 0x8c93a1, fields: 0xe8bd45, pasture: 0x93c95a, copperfield: 0x4aa39b, coalfield: 0x716a7a, desert: 0xdccb95, water: 0x2680a0 };
 const W = 1180, H = 1040, S = 72;
 
-export type BuildMode = 'road' | 'ship' | 'settlement' | 'upgrade' | 'capital' | 'launch' | 'repair' | null;
+export type BuildMode = 'road' | 'ship' | 'settlement' | 'upgrade' | 'capital' | 'launch' | 'repair' | 'builder' | null;
 export interface Picks { vertex(id: number): void; edge(id: number): void; tile(id: number): void }
 
 export class BoardScene extends Phaser.Scene {
@@ -197,6 +197,8 @@ export class BoardScene extends Phaser.Scene {
       for (const tile of board.tiles) if (tile.island !== null && tile.id !== view.blocker) this.target(this.at(tile).x, this.at(tile).y - 26, 14, () => this.picks.tile(tile.id));
     } else if (view.freeRoads) {
       this.edgeTargets(roadSpots(view, view.you));
+    } else if (this.mode === 'builder') {
+      this.vertexTargets(brokenSpots(view, view.you)); // also before rolling
     } else if (view.phase === 'main') {
       if (this.mode === 'road') this.edgeTargets(roadSpots(view, view.you));
       if (this.mode === 'ship') this.edgeTargets(shipSpots(view, view.you));

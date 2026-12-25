@@ -33,6 +33,8 @@ export const airfieldSpots = (s: PublicState, seat: number): number[] =>
   s.admin !== seat && countPieces(s, seat, 'airfield') >= LIMITS.airfield ? [] : ownSpots(s, (b) => b.seat === seat && b.kind === 'settlement' && !b.hits);
 export const targetSpots = (s: PublicState, seat: number): number[] => ownSpots(s, (b) => b.seat !== seat && !isBroken(b));
 export const repairSpots = (s: PublicState, seat: number): number[] => ownSpots(s, (b) => b.seat === seat && !!b.hits);
+/** Builder card targets: your own structures that are fully broken. */
+export const brokenSpots = (s: PublicState, seat: number): number[] => ownSpots(s, (b) => b.seat === seat && isBroken(b));
 export const hasAirfield = (s: PublicState, seat: number): boolean =>
   Object.values(s.buildings).some((b) => b.seat === seat && b.kind === 'airfield' && !isBroken(b));
 

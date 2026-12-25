@@ -11,7 +11,7 @@ export interface Harbour { edge: number; resource: Resource | null } // null = a
 export interface Board { tiles: Tile[]; vertices: Vertex[]; edges: Edge[]; harbours: Harbour[] }
 
 export interface Building { seat: number; kind: 'settlement' | 'city' | 'capital' | 'airfield'; hits?: number }
-export const DEV_CARDS = ['guard', 'road', 'bounty', 'embargo', 'monument'] as const;
+export const DEV_CARDS = ['guard', 'road', 'bounty', 'embargo', 'builder', 'monument'] as const;
 export type DevCard = (typeof DEV_CARDS)[number];
 /** `fresh` cards were bought this turn and cannot be played yet. */
 export interface Player { seat: number; name: string; colour?: number; hand: Hand; dev: DevCard[]; fresh: DevCard[]; guards: number; missiles: number }
@@ -77,7 +77,7 @@ export type Command =
   | { type: 'buyDev' }
   | { type: 'buildAirfield' | 'launchMissile' | 'repair'; vertex: number }
   | { type: 'buildMissile' }
-  | { type: 'playDev'; card: DevCard; picks?: Resource[] };
+  | { type: 'playDev'; card: DevCard; picks?: Resource[]; vertex?: number };
 
 /** `secret` is only shown to the seats listed; everyone else sees `text`. */
 export interface Gain { seat: number; cards: Cost }

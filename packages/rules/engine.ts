@@ -1,7 +1,7 @@
 import { generateBoard } from './board';
 import { assignColours, BANK_PER_RESOURCE, COSTS, HAND_LIMIT, LONGEST_ROAD_MIN, MAX_OFFERS_PER_TURN, REPAIR_COSTS, RESOURCE_NAME, RULESET, TERRAIN_RESOURCE, WIN_POINTS } from './config';
 import {
-  airfieldSpots, hasAirfield, isBroken, repairSpots, targetSpots, canPay, capitalSpots, citySpots, shipSpots, emptyHand, handSize, points, roadLength, roadSpots, settlementSpots, setupEdges, setupVertices, tradeRatio, victimsAt,
+  airfieldSpots, hasAirfield, isBroken, brokenSpots, repairSpots, targetSpots, canPay, capitalSpots, citySpots, shipSpots, emptyHand, handSize, points, roadLength, roadSpots, settlementSpots, setupEdges, setupVertices, tradeRatio, victimsAt,
 } from './queries';
 import { DEV_CARDS, RESOURCES, type DevCard, type Command, type Cost, type GameEvent, type GameState, type Player, type Resource, type Rng } from './types';
 
@@ -16,7 +16,7 @@ export function createGame(names: string[], rng: Rng, wanted: unknown[] = []): G
   return {
     version: 0, ruleset: RULESET, board,
     players: names.map((name, seat) => ({ seat, name, colour: colours[seat], hand: emptyHand(), dev: [], fresh: [], guards: 0, missiles: 0 })),
-    deck: DEV_CARDS.flatMap((c) => Array<DevCard>({ guard: 14, road: 2, bounty: 2, embargo: 2, monument: 5 }[c]).fill(c)),
+    deck: DEV_CARDS.flatMap((c) => Array<DevCard>({ guard: 14, road: 2, bounty: 2, embargo: 2, builder: 2, monument: 5 }[c]).fill(c)),
     devPlayed: false, launched: false, freeRoads: 0, returnPhase: 'main', strongestWatch: null,
     bank, buildings: {}, roads: {}, ships: {},
     blocker: board.tiles.find((t) => t.terrain === 'desert')!.id,
@@ -383,6 +383,9 @@ function run(state: GameState, seat: number, command: Command, rng: Rng, events:
           need(state.bank[r] > 0, `The bank has no ${RESOURCE_NAME[r]} left`);
           move(state.bank, player.hand, { [r]: 1 });
         }
+      } else if (command.card === 'builder') {
+        need(command.vertex !== undefined && brokenSpots(state, seat).includes(command.vertex), 'Choose one of your broken structures');
+        delete state.buildings[command.vertex].hits;
       } else {
         need(picks.length === 1, 'Name one resource');
         const r = picks[0];
@@ -390,7 +393,9 @@ function run(state: GameState, seat: number, command: Command, rng: Rng, events:
       }
       player.dev.splice(at, 1);
       state.devPlayed = true;
-      events.push({ text: `${name} played ${command.card === 'road' ? 'road crew' : command.card}${command.card === 'embargo' ? ` on ${RESOURCE_NAME[picks[0]]}` : ''}` });
+      const detail = command.card === 'embargo' ? ` on ${RESOURCE_NAME[picks[0]]}`
+        : command.card === 'builder' ? ` and rebuilt a ${state.buildings[command.vertex!].kind}` : '';
+      events.push({ text: `${name} played ${command.card === 'road' ? 'road crew' : command.card}${detail}` });
       return;
     }
     default:

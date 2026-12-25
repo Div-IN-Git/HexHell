@@ -147,6 +147,7 @@ function setZoom(next: number) {
 const board = createBoard($('board'), {
   vertex: (vertex) => {
     if (view?.phase === 'setup') session?.send({ type: 'placeSetupSettlement', vertex });
+    else if (ui.mode === 'builder') session?.send({ type: 'playDev', card: 'builder', vertex });
     else if (ui.mode === 'upgrade') { upgradeAt = vertex; openOverlay('upgrade'); }
     else if (ui.mode === 'capital') session?.send({ type: 'buildCapital', vertex });
     else if (ui.mode === 'launch') session?.send({ type: 'launchMissile', vertex });

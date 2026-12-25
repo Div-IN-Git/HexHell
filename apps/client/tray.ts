@@ -66,10 +66,23 @@ export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) 
   info.setAttribute('aria-label', 'About development cards');
   builds.append(info);
 
-  return [cards, builds];
+  // Sits right of the resource cards.
+  return [el('div', { className: 'hand' }, cards, renderDevMenu(view, ui, send, redraw, choose)), builds];
 }
 
-/** The drop-down beside the board stays as the player left it across redraws. */
+/** The list opens upward. It is fixed to the screen so the scrolling bar cannot cut it off. */
+function placeDevMenu() {
+  const summary = document.querySelector('.devmenu[open] summary');
+  const list = summary?.nextElementSibling as HTMLElement | null | undefined;
+  if (!summary || !list) return;
+  const box = summary.getBoundingClientRect();
+  list.style.left = `${Math.max(8, Math.min(box.left, innerWidth - list.offsetWidth - 8))}px`;
+  list.style.bottom = `${innerHeight - box.top + 6}px`;
+}
+addEventListener('resize', placeDevMenu);
+addEventListener('scroll', placeDevMenu, true);
+
+/** The drop-down beside your cards stays as the player left it across redraws. */
 let devOpen = false;
 
 export function renderDevMenu(view: PlayerView, ui: PanelState, send: (c: Command) => void, redraw: () => void, choose: (c: 'bounty' | 'embargo') => void): HTMLElement {
@@ -92,7 +105,10 @@ export function renderDevMenu(view: PlayerView, ui: PanelState, send: (c: Comman
     return b;
   }));
 
-  const menu = el('details', { open: devOpen }, el('summary', {}, `Dev cards (${mine.length})`), dev);
-  menu.ontoggle = () => (devOpen = menu.open);
+  const menu = el('details', { className: 'devmenu', open: devOpen }, el('summary', {}, `Dev cards (${mine.length})`), dev);
+  menu.ontoggle = () => {
+    devOpen = menu.open;
+    placeDevMenu();
+  };
   return menu;
 }

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-single/
+data/
+data-test/
+sim-results.csv

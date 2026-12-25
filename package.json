@@ -1,0 +1,34 @@
+{
+  "name": "archipelago",
+  "version": "1.0.0",
+  "description": "",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "server": "tsx apps/server/main.ts",
+    "build": "vite build",
+    "single": "vite build --mode single",
+    "typecheck": "tsc -p .",
+    "sim": "tsx tools/sim/run.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@colyseus/sdk": "^0.18.10",
+    "colyseus": "^0.18.12",
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

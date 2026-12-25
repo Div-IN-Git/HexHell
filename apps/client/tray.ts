@@ -1,0 +1,74 @@
+/** The bottom bar: resource cards, build costs and development cards. */
+import {
+  affordable, airfieldSpots, hasAirfield, repairSpots, targetSpots, REPAIR_COSTS, capitalSpots, citySpots, roadSpots, settlementSpots, shipSpots, COSTS, DEV_CARDS, RESOURCES, RESOURCE_NAME,
+  type Command, type DevCard, type PlayerView,
+} from '../../packages/rules';
+import { button, el } from './dom';
+import { icon } from './icons';
+import type { PanelState } from './panel';
+
+export const DEV: Record<DevCard, { art: string; name: string; text: string }> = {
+  guard: { art: '🛡️', name: 'Guard', text: 'Move the blocker and steal 1 card from a player with a building there. Guards stay in front of you: the first to play 3 earns Strongest Watch (+2 points).' },
+  road: { art: '🛤️', name: 'Road Crew', text: 'Place 2 roads for free. They follow the normal road rules.' },
+  bounty: { art: '🎁', name: 'Bounty', text: 'Take any 2 resource cards from the bank. They can be the same resource.' },
+  embargo: { art: '⚖️', name: 'Embargo', text: 'Name a resource. Every other player gives you all of their cards of it.' },
+  monument: { art: '🗿', name: 'Monument', text: 'Worth 1 victory point. It stays hidden and counts automatically.' },
+};
+
+export const renderDevHelp = () => el('div', {},
+  el('p', {}, 'Costs 1 wheat, 1 iron and 1 wool. You draw a random card. Play one per turn, before or after rolling, but not on the turn you bought it.'),
+  el('div', { className: 'devgrid' }, ...DEV_CARDS.map((c) => el('article', {}, el('h3', {}, `${DEV[c].art} ${DEV[c].name}`), el('p', {}, DEV[c].text)))));
+
+export function renderTray(view: PlayerView, ui: PanelState, send: (c: Command) => void, redraw: () => void, choose: (c: 'bounty' | 'embargo') => void, help: () => void): HTMLElement[] {
+  const me = view.players[view.you];
+  const hand = me.hand!;
+  const myTurn = view.turn === view.you;
+  const main = myTurn && view.phase === 'main';
+  const admin = view.admin === view.you;
+  const can = affordable(hand);
+  const spots = { road: roadSpots, ship: shipSpots, settlement: settlementSpots, city: citySpots, capital: capitalSpots, airfield: airfieldSpots };
+
+  const cards = el('div', { className: 'cards' }, ...RESOURCES.map((r) =>
+    el('div', { className: `res ${r}${hand[r] ? '' : ' empty'}`, title: `${hand[r]} ${RESOURCE_NAME[r]}` }, icon(r, 30), el('b', {}, String(hand[r])), el('small', {}, RESOURCE_NAME[r]))));
+
+  const builds = el('div', { className: 'costs' }, ...(['road', 'ship', 'settlement', 'capital', 'missile', 'dev'] as const).map((kind) => {
+    const off = !main || !(admin || can[kind]) || (kind === 'dev' ? !view.deckCount : kind === 'missile' ? !hasAirfield(view, view.you) : !spots[kind](view, view.you).length);
+    const b = button('', () => {
+      if (kind === 'dev') return send({ type: 'buyDev' });
+      if (kind === 'missile') return send({ type: 'buildMissile' });
+      ui.mode = ui.mode === kind ? null : kind;
+      redraw();
+    }, off, ui.mode === kind ? 'cost selected' : 'cost');
+    // One chip per card needed, lit for each one you hold.
+    const chips = RESOURCES.flatMap((r) => Array.from({ length: (COSTS[kind] as Partial<Record<string, number>>)[r] ?? 0 }, (_, i) =>
+      el('i', { className: i < hand[r] ? 'have' : '', title: RESOURCE_NAME[r] }, icon(r, 18))));
+    b.append(el('b', {}, kind === 'dev' ? 'Dev card' : kind), el('span', {}, ...chips));
+    return b;
+  }));
+  const aim = (mode: 'launch' | 'repair', label: string, off: boolean, title: string) => {
+    const b = button(label, () => { ui.mode = ui.mode === mode ? null : mode; redraw(); }, !main || off, ui.mode === mode ? 'cost selected' : 'cost');
+    b.title = title;
+    builds.append(b);
+  };
+  aim('launch', `🚀 Launch (${me.missiles})`, !me.missiles || (view.launched && !admin) || !hasAirfield(view, view.you) || !targetSpots(view, view.you).length, 'One launch per turn');
+  aim('repair', '🔧 Repair', !repairSpots(view, view.you).length,
+    Object.entries(REPAIR_COSTS).map(([k, cost]) => `${k}: ${Object.entries(cost).map(([r, n]) => `${n} ${RESOURCE_NAME[r as keyof typeof RESOURCE_NAME]}`).join(', ')}`).join('\n'));
+  const upgrade = button('', () => { ui.mode = ui.mode === 'upgrade' ? null : 'upgrade'; redraw(); },
+    !main || !(citySpots(view, view.you).length || airfieldSpots(view, view.you).length), ui.mode === 'upgrade' ? 'cost selected' : 'cost');
+  upgrade.append(el('b', {}, 'Upgrade settlement'), el('span', {}, 'City or Airfield'));
+  builds.children[2].after(upgrade);
+  const info = button('ℹ️', help, false, 'info');
+  info.setAttribute('aria-label', 'About development cards');
+  builds.append(info);
+
+  const playable = myTurn && (view.phase === 'roll' || view.phase === 'main') && (admin || !view.devPlayed);
+  const mine = [...me.dev.map((c) => [c, false] as const), ...me.fresh.map((c) => [c, true] as const)];
+  const dev = el('div', { className: 'devs' }, ...mine.map(([c, fresh]) => {
+    const b = button(`${DEV[c].art} ${DEV[c].name}${c === 'monument' ? ' (+1)' : fresh ? ' (next turn)' : ''}`,
+      () => (c === 'bounty' || c === 'embargo' ? choose(c) : send({ type: 'playDev', card: c })), c === 'monument' || fresh || !playable);
+    b.title = DEV[c].text;
+    return b;
+  }));
+
+  return [cards, builds, ...(mine.length ? [dev] : [])];
+}

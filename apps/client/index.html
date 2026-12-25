@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Archipelago</title>
+  </head>
+  <body>
+    <main id="menu"></main>
+    <div id="game" hidden>
+      <div id="table">
+        <div id="stage"><div id="sea"><div id="board"></div></div><div id="zoom"><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out">−</button></div><div id="feed" aria-live="polite"></div></div>
+        <div id="tray" aria-label="Your cards"></div>
+      </div>
+      <aside id="panel"></aside>
+    </div>
+    <div id="overlay" hidden></div>
+    <div id="toast" role="alert" hidden></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

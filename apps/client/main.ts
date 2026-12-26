@@ -13,7 +13,10 @@ import { localSession, onlineSession, type Handlers, type OnlineSession, type Se
 import './style.css';
 
 const OFFLINE_ONLY = import.meta.env.VITE_OFFLINE === '1';
-const SERVER = import.meta.env.VITE_SERVER ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:2567`;
+// `npm run host` serves the page and the game from one address, so reuse it.
+const SERVER = import.meta.env.VITE_SAME_ORIGIN
+  ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`
+  : import.meta.env.VITE_SERVER ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:2567`;
 const $ = (id: string) => document.getElementById(id)!;
 
 let session: Session | null = null;

@@ -14,6 +14,20 @@ npm run dev      # second terminal; open the address it prints (usually http://l
 Online play: create a room, then share the link. On a local network, start the page with `npm run dev -- --host`.
 Playing on this device (bots or pass-and-play) needs no server.
 
+## Play over the internet
+One computer is the host. Friends can be on any Wi-Fi or mobile data, and no router setup is needed.
+
+1. Install Cloudflare's tunnel tool once: `winget install --id Cloudflare.cloudflared` (Windows), `brew install cloudflared` (macOS), or see Cloudflare's downloads page (Linux).
+2. Run `npm install`, then `npm run host`.
+3. Open the `PLAY ONLINE` link it prints, create a room and share the invite link.
+
+The host must stay on and awake with that window open. The link changes on every run. Cloudflare offers these free links for testing, with no uptime guarantee. Anyone who has the link can create rooms.
+
+## Put it on a website (Render)
+Upload this folder to a GitHub repository, then create a **Web Service** on render.com from it with:
+- Build command: `npm install --include=dev && npm run build:host`
+- Start command: `npm start`
+
 ## Other commands
 | Command | What it does |
 | --- | --- |

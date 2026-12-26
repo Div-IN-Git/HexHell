@@ -9,10 +9,13 @@
     "test": "vitest run",
     "dev": "vite",
     "server": "tsx apps/server/main.ts",
+    "host": "tsx tools/host/run.ts",
     "build": "vite build",
     "single": "vite build --mode single",
     "typecheck": "tsc -p .",
-    "sim": "tsx tools/sim/run.ts"
+    "sim": "tsx tools/sim/run.ts",
+    "build:host": "VITE_SAME_ORIGIN=1 vite build",
+    "start": "tsx tools/host/start.ts"
   },
   "keywords": [],
   "author": "",
@@ -30,5 +33,8 @@
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

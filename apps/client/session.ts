@@ -118,7 +118,7 @@ export function onlineSession(url: string, code: string, name: string, colour: n
       });
     } catch (error) {
       on.problem(error instanceof Error && error.message ? error.message : 'Cannot reach the server');
-      if (!closed && ++retries < 5) setTimeout(connect, 2000);
+      if (!closed && ++retries < 30) setTimeout(connect, 2000);
     }
   };
   void connect();

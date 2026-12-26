@@ -1,4 +1,4 @@
-# Archipelago (MVP)
+# HexHell (MVP)
 
 A turn-based island strategy game for 2–4 players. Sail to the small islands. First to 12 points on their own turn wins.
 

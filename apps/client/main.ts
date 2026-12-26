@@ -340,7 +340,7 @@ function showMenu() {
       joinRoom(room, name.value, colours[0]);
     }, false, 'primary wide'));
 
-  menu.replaceChildren(el('h1', {}, 'Archipelago'), el('p', {}, 'Settle the island. Sail to the small islands. First to 12 points on their own turn wins.'),
+  menu.replaceChildren(el('h1', {}, 'HexHell'), el('p', {}, 'Settle the island. Sail to the small islands. First to 12 points on their own turn wins.'),
     tokenToggle, el('p', { className: 'meta' }, 'When enabled, dev cards cost 3 tokens from blocker hits instead of resources. Online, the room creator’s setting applies.'), local,
     OFFLINE_ONLY ? el('p', { className: 'meta' }, 'Online rooms need the game server from the project download.') : online);
 }

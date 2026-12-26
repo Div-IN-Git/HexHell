@@ -1,4 +1,4 @@
-import { victimsAt, blockerPenaltyDue, handSize, assignColours, colourOf, cssColour, affordable, citySpots, airfieldSpots, COSTS, RESOURCES, RESOURCE_NAME, type PlayerView, type Resource } from '../../packages/rules';
+import { MAP_SIZES, MAP_SIZE_NAME, type MapSize, victimsAt, blockerPenaltyDue, handSize, assignColours, colourOf, cssColour, affordable, citySpots, airfieldSpots, COSTS, RESOURCES, RESOURCE_NAME, type PlayerView, type Resource } from '../../packages/rules';
 import { createBoard } from './board';
 import { colourPicker } from './colours';
 import { clearEffects, rollDice, shake, showGains } from './effects';
@@ -162,18 +162,20 @@ function showStolen() {
 }
 
 let zoom = 1;
+/** Bigger maps are drawn smaller to fit, so they can be zoomed in further. */
+const maxZoom = () => 2.5 * board.sizeFactor();
 function setZoom(next: number) {
   const sea = $('sea');
   const centre = (pos: number, size: number, full: number) => (pos + size / 2) / full;
   const x = centre(sea.scrollLeft, sea.clientWidth, sea.scrollWidth);
   const y = centre(sea.scrollTop, sea.clientHeight, sea.scrollHeight);
-  zoom = Math.min(2.5, Math.max(1, next));
+  zoom = Math.min(maxZoom(), Math.max(1, next));
   $('board').style.width = $('board').style.height = `${zoom * 100}%`;
   board.scale?.getParentBounds();
   board.scale?.refresh();
   sea.scrollLeft = x * sea.scrollWidth - sea.clientWidth / 2;
   sea.scrollTop = y * sea.scrollHeight - sea.clientHeight / 2;
-  ($('zoom-in') as HTMLButtonElement).disabled = zoom >= 2.5;
+  ($('zoom-in') as HTMLButtonElement).disabled = zoom >= maxZoom();
   ($('zoom-out') as HTMLButtonElement).disabled = zoom <= 1;
 }
 
@@ -200,6 +202,7 @@ const board = createBoard($('board'), {
 function redraw() {
   if (!view) return;
   board.show(view, ui.mode);
+  ($('zoom-in') as HTMLButtonElement).disabled = zoom >= maxZoom();
   const offers = view.offers.filter((o) => o.from !== view!.you && !o.declined.includes(view!.you)).length;
   $('tray').replaceChildren(...renderTray(view, ui, (c) => session!.send(c), redraw, openOverlay, () => openOverlay('help')));
   $('tray').querySelector('.costs')!.append(button(offers ? `Trade (${offers} new)` : 'Trade', () => openOverlay('trade'), view.phase === 'over', offers ? 'cost selected' : 'cost'));
@@ -291,6 +294,7 @@ function leave() {
 }
 
 let devTokens = false;
+let mapSize: MapSize = 'medium';
 
 /** Kept between visits to the home screen; one per person on this device. */
 let colours = assignColours([undefined, undefined, undefined, undefined]);
@@ -328,7 +332,7 @@ function showMenu() {
       const b = Math.min(Number(bots), 4 - h);
       if (h + b < 2) return handlers.problem('A game needs at least two players');
       leave();
-      session = localSession(h, b, handlers, colours.slice(0, h), devTokens);
+      session = localSession(h, b, handlers, colours.slice(0, h), devTokens, mapSize);
     }, false, 'primary wide'));
 
   const name = el('input', { placeholder: 'Your name', maxLength: 16 });
@@ -344,17 +348,19 @@ function showMenu() {
     }, false, 'primary wide'));
 
   menu.replaceChildren(el('h1', {}, 'HexHell'), el('p', {}, 'Settle the island. Sail to the small islands. First to 12 points on their own turn wins.'),
-    tokenToggle, el('p', { className: 'meta' }, 'When enabled, dev cards cost 3 tokens from blocker hits instead of resources. Online, the room creator’s setting applies.'), local,
+    el('label', {}, 'Map size ', select([...MAP_SIZES], mapSize, (v) => (mapSize = v as MapSize), MAP_SIZE_NAME)),
+    tokenToggle, el('p', { className: 'meta' }, 'When enabled, dev cards cost 3 tokens from blocker hits instead of resources. Online, the room creator’s map size and dev token settings apply.'), local,
     OFFLINE_ONLY ? el('p', { className: 'meta' }, 'Online rooms need the game server from the project download.') : online);
 }
 
 function joinRoom(code: string, name: string, colour: number) {
-  const online: OnlineSession = onlineSession(SERVER, code, name, colour, devTokens, {
+  const online: OnlineSession = onlineSession(SERVER, code, name, colour, devTokens, mapSize, {
     ...handlers,
     lobby(l) {
       let bots = '0';
       $('menu').replaceChildren(el('h1', {}, `Room ${l.code}`),
         el('p', {}, `Invite friends with this link: ${location.origin}${location.pathname}?room=${l.code}`),
+        el('p', {}, `Map size: ${MAP_SIZE_NAME[l.mapSize]}`),
         el('p', {}, `Dev token: ${l.devTokens ? 'Enabled' : 'Disabled'}`),
         el('ul', {}, ...l.names.map((n, i) => {
           const dot = el('span', { className: 'dot' });

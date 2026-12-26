@@ -1,9 +1,9 @@
 /** Saves each match to disk so it survives a restart. Swap for PostgreSQL later. */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import type { GameState } from '../../packages/rules';
+import type { GameState, MapSize } from '../../packages/rules';
 
 export interface Seat { name: string; token: string | null; bot: boolean; colour?: number }
-export interface SavedMatch { seats: Seat[]; state: GameState | null; devTokens?: boolean }
+export interface SavedMatch { seats: Seat[]; state: GameState | null; devTokens?: boolean; mapSize?: MapSize }
 
 const DIR = process.env.DATA_DIR ?? 'data';
 const file = (code: string) => `${DIR}/${code}.json`;

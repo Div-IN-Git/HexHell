@@ -46,6 +46,18 @@ All audio is in `apps/client/assets/sounds/`. To change one, replace the file wi
 - `apps/client` — Phaser board and HTML panels
 - `tools/sim` — bot games and Python analysis
 
+## Map sizes
+Pick one on the home screen. Online, the room creator's choice applies.
+
+| Size | Land tiles (main + small islands) | Harbours |
+| --- | --- | --- |
+| Small | 16 (10 + three of 2) | 7 |
+| Medium (default) | 31 (19 + three of 4) | 10 |
+| Large | 97 (61 + six of 6) | 18 |
+| Extra large | 127 (91 + six of 6) | 22 |
+
+Costs, piece limits, the bank and the winning score are the same on every size. On the bigger maps, use + to zoom and scroll to move around.
+
 ## Rules in this version
 | Build | Cost | Points |
 | --- | --- | --- |
@@ -57,7 +69,7 @@ All audio is in `apps/client/assets/sounds/`. To change one, replace the file wi
 
 - The game opens with each player rolling two dice. Highest total goes first, next highest second, and so on. Tied players roll again, only among themselves. Setup runs in that order and back again.
 - Everyone starts on the main island. The first settlement on each small island is worth 1 extra point.
-- One ship links two landmasses. It goes only on a dashed crossing: 3 between the main island and each small one.
+- One ship links two landmasses. It goes only on a dashed crossing: from the main island to each small one.
 - Roads and ships form one network, so you can go from road to ship to road without a building in between.
 - A 7 makes anyone holding more than 9 cards discard half, then the roller moves the blocker and takes a card.
 - The Builder development card (🔨, 2 in the deck) rebuilds one of your broken structures for free.
@@ -68,7 +80,7 @@ All audio is in `apps/client/assets/sounds/`. To change one, replace the file wi
 - Online turns have 90 seconds. A player away for 2 minutes is played by a bot until they return.
 
 ## Status
-**Done:** player colour choice (12), the rules above, random fair maps with a main island and three small ones, ships, copper and coal, bots, pass-and-play, private rooms, hidden hands, rejoin, saving matches to disk.
+**Done:** player colour choice (12), the rules above, random fair maps in four sizes with a main island and small islands, ships, copper and coal, bots, pass-and-play, private rooms, hidden hands, rejoin, saving matches to disk.
 
 **Not built yet:** military, ship movement and naval combat, undiscovered islands, industry and advanced resources, events and cards, preset map, accounts, matchmaking, PostgreSQL.
 

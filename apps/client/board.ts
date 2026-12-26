@@ -7,7 +7,9 @@ import { setupEdges, setupVertices, roadSpots, shipSpots, settlementSpots, cityS
 const BOAT_ART: Record<number, keyof typeof ART> = { 0: 'boat0', 1: 'boat1', 3: 'boat2', 6: 'boat3' };
 const paint = (seat: number, view: PlayerView) => PLAYER_COLOURS[colourOf(view.players, seat)][1];
 const LAND: Record<Terrain, number> = { forest: 0x2f7d4a, hills: 0xc4673d, mountains: 0x8c93a1, fields: 0xe8bd45, pasture: 0x93c95a, copperfield: 0x4aa39b, coalfield: 0x716a7a, desert: 0xdccb95, water: 0x2680a0 };
-const W = 1180, H = 1040, S = 72;
+const S = 72;
+/** The medium map's canvas; bigger maps get a bigger one at the same tile size. */
+const BASE_W = 1180, BASE_H = 1040;
 
 export type BuildMode = 'road' | 'ship' | 'settlement' | 'upgrade' | 'capital' | 'launch' | 'repair' | 'builder' | null;
 export interface Picks { vertex(id: number): void; edge(id: number): void; tile(id: number): void }
@@ -15,6 +17,8 @@ export interface Picks { vertex(id: number): void; edge(id: number): void; tile(
 export class BoardScene extends Phaser.Scene {
   private view: PlayerView | null = null;
   private mode: BuildMode = null;
+  private w = BASE_W;
+  private h = BASE_H;
   constructor(private picks: Picks) {
     super('board');
   }
@@ -67,7 +71,28 @@ export class BoardScene extends Phaser.Scene {
   show(view: PlayerView | null, mode: BuildMode) {
     this.view = view;
     this.mode = mode;
+    if (view) this.fit(view);
     if (this.sys.isActive()) this.draw();
+  }
+
+  /** How many times wider or taller this map is than the medium one. */
+  sizeFactor() {
+    return Math.max(1, this.w / BASE_W, this.h / BASE_H);
+  }
+
+  /** Sizes the canvas to the land, keeping the medium map's proportions and sea margin. */
+  private fit(view: PlayerView) {
+    const land = view.board.tiles.filter((t) => t.island !== null);
+    const reachX = Math.max(...land.map((t) => Math.abs(t.x))) + Math.sqrt(3) / 2;
+    const reachY = Math.max(...land.map((t) => Math.abs(t.y))) + 1;
+    const factor = Math.max((2 * reachX * S + 60) / BASE_W, (2 * reachY * S + 60) / BASE_H);
+    // Small maps keep less margin, so their tiles come out larger on screen.
+    const scale = Math.abs(factor - 1) < 0.08 ? 1 : factor;
+    const w = Math.round(BASE_W * scale), h = Math.round(BASE_H * scale);
+    if (w === this.w && h === this.h) return;
+    this.w = w;
+    this.h = h;
+    this.scale?.setGameSize(w, h);
   }
 
   /** A small mushroom cloud over a building, drawn in the page so board redraws don't cut it off. */
@@ -77,15 +102,15 @@ export class BoardScene extends Phaser.Scene {
     const p = this.at(this.view.board.vertices[vertex]);
     const node = document.createElement('div');
     node.className = 'blast';
-    node.style.left = `${canvas.offsetLeft + (p.x / W) * canvas.clientWidth}px`;
-    node.style.top = `${canvas.offsetTop + (p.y / H) * canvas.clientHeight}px`;
+    node.style.left = `${canvas.offsetLeft + (p.x / this.w) * canvas.clientWidth}px`;
+    node.style.top = `${canvas.offsetTop + (p.y / this.h) * canvas.clientHeight}px`;
     node.innerHTML = '<i class="ring"></i><i class="stem"></i><i class="cap"></i><i class="flash"></i>';
     canvas.parentElement!.append(node);
     setTimeout(() => node.remove(), 1600);
   }
 
   private at(p: { x: number; y: number }) {
-    return new Phaser.Math.Vector2(W / 2 + p.x * S, H / 2 + p.y * S);
+    return new Phaser.Math.Vector2(this.w / 2 + p.x * S, this.h / 2 + p.y * S);
   }
 
   private draw() {
@@ -135,8 +160,8 @@ export class BoardScene extends Phaser.Scene {
       const edge = board.edges[harbour.edge];
       const a = this.at(board.vertices[edge.a]), b = this.at(board.vertices[edge.b]);
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const len = Math.hypot(mx - W / 2, my - H / 2);
-      const x = mx + ((mx - W / 2) / len) * 40, y = my + ((my - H / 2) / len) * 40;
+      const len = Math.hypot(mx - this.w / 2, my - this.h / 2);
+      const x = mx + ((mx - this.w / 2) / len) * 40, y = my + ((my - this.h / 2) / len) * 40;
       g.lineStyle(4, 0x8a5a32).lineBetween(x, y, a.x, a.y).lineBetween(x, y, b.x, b.y);
       g.fillStyle(0x8a5a32).fillRoundedRect(x - 30, y - 16, 60, 32, 8);
       this.label(x, y, harbour.resource ? `${RESOURCE_NAME[harbour.resource]}\n2:1` : 'Any\n3:1', 11, '#fff6e0');
@@ -254,9 +279,10 @@ export class BoardScene extends Phaser.Scene {
 export function createBoard(parent: HTMLElement, picks: Picks): BoardScene {
   const scene = new BoardScene(picks);
   new Phaser.Game({
-    type: Phaser.AUTO, parent, width: W, height: H, transparent: true, banner: false,
+    type: Phaser.AUTO, parent, width: BASE_W, height: BASE_H, transparent: true, banner: false,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene,
+    input: { touch: { capture: false } }, // lets a finger drag scroll a zoomed-in map
   });
   return scene;
 }

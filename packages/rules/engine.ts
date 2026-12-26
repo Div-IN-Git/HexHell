@@ -1,5 +1,5 @@
 import { generateBoard } from './board';
-import { assignColours, BANK_PER_RESOURCE, COSTS, HAND_LIMIT, LONGEST_ROAD_MIN, MAX_OFFERS_PER_TURN, REPAIR_COSTS, RESOURCE_NAME, RULESET, TERRAIN_RESOURCE, TOKENS_PER_DEV, WIN_POINTS } from './config';
+import { assignColours, type MapSize, BANK_PER_RESOURCE, COSTS, HAND_LIMIT, LONGEST_ROAD_MIN, MAX_OFFERS_PER_TURN, REPAIR_COSTS, RESOURCE_NAME, RULESET, TERRAIN_RESOURCE, TOKENS_PER_DEV, WIN_POINTS } from './config';
 import {
   airfieldSpots, hasAirfield, isBroken, brokenSpots, blockerPenaltyDue, repairSpots, targetSpots, canPay, capitalSpots, citySpots, shipSpots, emptyHand, handSize, points, roadLength, roadSpots, settlementSpots, setupEdges, setupVertices, tradeRatio, victimsAt,
 } from './queries';
@@ -7,9 +7,9 @@ import { DEV_CARDS, RESOURCES, type DevCard, type Command, type Cost, type GameE
 
 export type Result = { ok: true; state: GameState; events: GameEvent[] } | { ok: false; error: string };
 
-export function createGame(names: string[], rng: Rng, wanted: unknown[] = [], devTokens = false): GameState {
+export function createGame(names: string[], rng: Rng, wanted: unknown[] = [], devTokens = false, mapSize: MapSize = 'medium'): GameState {
   if (names.length < 2 || names.length > 4) throw new Error('This version supports 2 to 4 players');
-  const board = generateBoard(rng);
+  const board = generateBoard(rng, mapSize);
   const colours = assignColours(names.map((_, seat) => wanted[seat]));
   const bank = emptyHand();
   for (const r of RESOURCES) bank[r] = BANK_PER_RESOURCE;

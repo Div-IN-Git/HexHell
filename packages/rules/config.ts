@@ -32,12 +32,33 @@ export const TERRAIN_RESOURCE: Record<Terrain, Resource | null> = {
 };
 /** What players read; the brief's Fleece is shown as wool. */
 export const RESOURCE_NAME: Record<Resource, string> = { wood: 'wood', clay: 'clay', wheat: 'wheat', iron: 'iron', fleece: 'wool', copper: 'copper', coal: 'coal' };
-export const MAIN_TERRAIN: [Terrain, number][] = [
-  ['forest', 3], ['hills', 3], ['fields', 3], ['pasture', 3], ['mountains', 2], ['copperfield', 2], ['coalfield', 2], ['desert', 1],
-];
-export const ISLE_TERRAIN: [Terrain, number][] = [
-  ['forest', 1], ['hills', 1], ['fields', 1], ['pasture', 1], ['mountains', 2], ['copperfield', 3], ['coalfield', 3],
-];
+export const MAP_SIZES = ['small', 'medium', 'large', 'xlarge'] as const;
+export type MapSize = (typeof MAP_SIZES)[number];
+export const MAP_SIZE_NAME: Record<MapSize, string> = { small: 'Small', medium: 'Medium', large: 'Large', xlarge: 'Extra large' };
+export const isMapSize = (s: unknown): s is MapSize => (MAP_SIZES as readonly unknown[]).includes(s);
+
+interface MapSpec {
+  /** Land tiles on each kind of island, by terrain. */
+  main: [Terrain, number][];
+  isles: [Terrain, number][];
+  /** How many harbours of each resource, and how many 3:1 ones. */
+  harbours: { each: number; any: number };
+}
+type Counts = [forest: number, hills: number, fields: number, pasture: number, mountains: number, copper: number, coal: number, desert: number];
+const terrain = (...n: Counts): [Terrain, number][] =>
+  (['forest', 'hills', 'fields', 'pasture', 'mountains', 'copperfield', 'coalfield', 'desert'] as const).map((t, i) => [t, n[i]]);
+
+export const MAPS: Record<MapSize, MapSpec> = {
+  // 10 + 6 = 16 land tiles
+  small: { main: terrain(2, 2, 1, 1, 1, 1, 1, 1), isles: terrain(0, 0, 1, 1, 1, 2, 1, 0), harbours: { each: 1, any: 0 } },
+  // 19 + 12 = 31
+  medium: { main: terrain(3, 3, 3, 3, 2, 2, 2, 1), isles: terrain(1, 1, 1, 1, 2, 3, 3, 0), harbours: { each: 1, any: 3 } },
+  // 61 + 36 = 97
+  large: { main: terrain(10, 10, 10, 10, 6, 6, 6, 3), isles: terrain(3, 3, 3, 3, 6, 9, 9, 0), harbours: { each: 2, any: 4 } },
+  // 91 + 36 = 127
+  xlarge: { main: terrain(15, 15, 15, 15, 9, 9, 9, 4), isles: terrain(3, 3, 3, 3, 6, 9, 9, 0), harbours: { each: 3, any: 1 } },
+};
+/** Number tokens in the medium set; other sizes repeat or thin these out. */
 export const MAIN_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
 export const ISLE_NUMBERS = [3, 4, 4, 5, 5, 6, 8, 9, 9, 10, 10, 11];
 

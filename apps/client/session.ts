@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  apply, botCommand, createGame, eventsFor, gainsFor, seededRng, viewFor, type Command, type Gain, type GameEvent, type GameState, type PlayerView,
+  apply, botCommand, createGame, eventsFor, gainsFor, seededRng, viewFor, type Command, type Gain, type GameEvent, type GameState, type MapSize, type PlayerView,
 } from '../../packages/rules';
 
 export interface Update { view: PlayerView; log: string[]; gains?: Gain[]; secondsLeft?: number; handover?: boolean }
@@ -15,13 +15,13 @@ export interface Handlers { update(u: Update): void; problem(message: string): v
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /** Runs the whole game in this browser: bots and pass-and-play. */
-export function localSession(humans: number, bots: number, on: Handlers, colours: number[] = [], devTokens = false): Session {
+export function localSession(humans: number, bots: number, on: Handlers, colours: number[] = [], devTokens = false, mapSize: MapSize = 'medium'): Session {
   const rng = seededRng(crypto.getRandomValues(new Uint32Array(1))[0]);
   const names = [
     ...Array.from({ length: humans }, (_, i) => (humans === 1 ? 'You' : `Player ${i + 1}`)),
     ...Array.from({ length: bots }, (_, i) => `Bot ${i + 1}`),
   ];
-  let state: GameState = createGame(names, rng, colours, devTokens);
+  let state: GameState = createGame(names, rng, colours, devTokens, mapSize);
   let viewer = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -87,11 +87,11 @@ export function localSession(humans: number, bots: number, on: Handlers, colours
   };
 }
 
-export interface Lobby { code: string; you: number; names: string[]; colours: number[]; devTokens: boolean }
+export interface Lobby { code: string; you: number; names: string[]; colours: number[]; devTokens: boolean; mapSize: MapSize }
 export interface OnlineSession extends Session { start(bots: number): void; recolour(colour: number): void }
 
 /** Sends intents to the server and draws whatever it answers. Rejoins after a dropped connection. */
-export function onlineSession(url: string, code: string, name: string, colour: number, devTokens: boolean, on: Handlers & { lobby(l: Lobby): void }): OnlineSession {
+export function onlineSession(url: string, code: string, name: string, colour: number, devTokens: boolean, mapSize: MapSize, on: Handlers & { lobby(l: Lobby): void }): OnlineSession {
   const key = `archipelago:${code}`;
   let token = sessionStorage.getItem(key);
   if (!token) sessionStorage.setItem(key, (token = randomId()));
@@ -111,7 +111,7 @@ export function onlineSession(url: string, code: string, name: string, colour: n
     const mine = ++attempt;
     const current = () => !closed && mine === attempt;
     try {
-      const joined = await new Client(url).joinOrCreate('match', { code, name, token, colour, devTokens });
+      const joined = await new Client(url).joinOrCreate('match', { code, name, token, colour, devTokens, mapSize });
       if (!current()) return void joined.leave(); // left the room while still joining
       room = joined;
       room.reconnection.enabled = false;

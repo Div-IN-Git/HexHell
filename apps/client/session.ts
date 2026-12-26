@@ -10,7 +10,7 @@ export interface Session {
   toggleAdmin?(): void; // local matches only
   close(): void;
 }
-export interface Handlers { update(u: Update): void; problem(message: string): void }
+export interface Handlers { update(u: Update): void; problem(message: string): void; clock?(secondsLeft: number): void }
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -97,42 +97,103 @@ export function onlineSession(url: string, code: string, name: string, colour: n
   if (!token) sessionStorage.setItem(key, (token = randomId()));
   let room: Room | undefined;
   let version = 0;
+  /** What this screen is showing, so the server can tell when it has fallen behind. */
+  let shown: number | 'lobby' | null = null;
+  let live = false;
   let closed = false;
   let retries = 0;
+  let attempt = 0; // messages from an abandoned connection are ignored
+  let heard = Date.now();
+  let beat = Date.now();
 
   const connect = async () => {
+    if (closed) return;
+    const mine = ++attempt;
+    const current = () => !closed && mine === attempt;
     try {
-      room = await new Client(url).joinOrCreate('match', { code, name, token, colour, devTokens });
+      const joined = await new Client(url).joinOrCreate('match', { code, name, token, colour, devTokens });
+      if (!current()) return void joined.leave(); // left the room while still joining
+      room = joined;
       room.reconnection.enabled = false;
       retries = 0;
-      room.onMessage('lobby', (l: Lobby) => on.lobby(l));
+      live = true;
+      shown = null;
+      heard = Date.now();
+      room.onMessage('lobby', (l: Lobby) => {
+        if (!current()) return;
+        heard = Date.now();
+        shown = 'lobby';
+        on.lobby(l);
+      });
       room.onMessage('view', (u: Update) => {
-        version = u.view.version;
+        if (!current()) return;
+        heard = Date.now();
+        if (u.view.version === shown && !u.log.length) return void (u.secondsLeft !== undefined && on.clock?.(u.secondsLeft));
+        version = shown = u.view.version;
         on.update(u);
       });
-      room.onMessage('problem', (m: string) => on.problem(m));
+      room.onMessage('pong', (p: { secondsLeft?: number }) => {
+        if (!current()) return;
+        heard = Date.now();
+        if (p.secondsLeft !== undefined) on.clock?.(p.secondsLeft);
+      });
+      room.onMessage('problem', (m: string) => current() && on.problem(m));
       room.onLeave((leaveCode) => {
-        if (closed || leaveCode === 4000) return;
-        on.problem('Connection lost, reconnecting…');
-        setTimeout(connect, 2000);
+        if (!current()) return;
+        if (leaveCode === 4000) {
+          close();
+          return on.problem('This match was opened somewhere else, so this window stopped updating');
+        }
+        rejoin();
       });
     } catch (error) {
+      if (!current()) return;
       on.problem(error instanceof Error && error.message ? error.message : 'Cannot reach the server');
-      if (!closed && ++retries < 30) setTimeout(connect, 2000);
+      if (++retries < 30) setTimeout(connect, 2000);
     }
   };
+
+  /** Drops this connection, which may be dead without knowing it, and joins again. */
+  function rejoin() {
+    live = false;
+    attempt++;
+    void room?.leave();
+    on.problem('Connection lost, reconnecting…');
+    setTimeout(connect, 2000);
+  }
+
+  // A connection can die silently (changing networks, a sleeping phone), so keep asking.
+  const sync = () => room?.send('sync', { version: shown });
+  const heartbeat = setInterval(() => {
+    const now = Date.now();
+    if (now - beat > 10_000) heard = now; // this tab was asleep: ask before giving up
+    beat = now;
+    if (!live) return;
+    if (now - heard > 12_000) return rejoin();
+    sync();
+  }, 4000);
+  const wake = () => { if (live && !document.hidden) sync(); };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wake);
+
+  function close() {
+    closed = true;
+    live = false;
+    clearInterval(heartbeat);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wake);
+    void room?.leave();
+  }
   void connect();
 
   return {
-    send: (command) => room?.send('cmd', { id: randomId(), version, command }),
+    send: (command) => {
+      if (!live) return on.problem('Reconnecting, try again in a moment');
+      room?.send('cmd', { id: randomId(), version, command });
+    },
     start: (bots) => room?.send('start', { bots }),
     recolour: (next) => {
       colour = next; // also used if the connection drops and we join again
       room?.send('colour', { colour: next });
     },
-    close: () => {
-      closed = true;
-      void room?.leave();
-    },
+    close,
   };
 }

@@ -47,6 +47,9 @@ export function createProxy(folder: string, gamePort: number): Server {
     });
     game.on('error', () => socket.destroy());
     socket.on('error', () => game.destroy());
+    // Close both sides together, so the game server learns at once that a player has gone.
+    socket.on('close', () => game.destroy());
+    game.on('close', () => socket.destroy());
   });
   return server;
 }

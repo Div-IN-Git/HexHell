@@ -21,7 +21,10 @@ const $ = (id: string) => document.getElementById(id)!;
 
 let session: Session | null = null;
 let view: PlayerView | null = null;
-let seconds: number | undefined;
+/** When the current turn times out, by this device's own clock. */
+let endsAt: number | undefined;
+const secondsLeft = () => (endsAt === undefined ? undefined : Math.max(0, Math.round((endsAt - Date.now()) / 1000)));
+const setClock = (left: number | undefined) => (endsAt = left === undefined ? undefined : Date.now() + left * 1000);
 let ui = freshPanel();
 let log: string[] = [];
 
@@ -201,7 +204,7 @@ function redraw() {
   $('tray').replaceChildren(...renderTray(view, ui, (c) => session!.send(c), redraw, openOverlay, () => openOverlay('help')));
   $('tray').querySelector('.costs')!.append(button(offers ? `Trade (${offers} new)` : 'Trade', () => openOverlay('trade'), view.phase === 'over', offers ? 'cost selected' : 'cost'));
   $('panel').replaceChildren(
-    ...renderPanel(view, ui, (c) => session!.send(c), redraw, seconds),
+    ...renderPanel(view, ui, (c) => session!.send(c), redraw, secondsLeft()),
     el('h2', {}, 'Stats'),
     el('div', { className: 'box' }, button('Dice stats', () => openOverlay('dice')), button('Player stats', () => openOverlay('players'))),
     ...(session?.toggleAdmin ? [button(view.admin === view.you ? '🛠️ Admin mode: ON' : '🛠️ Admin mode: off', () => session!.toggleAdmin!(), false, view.admin === view.you ? 'selected' : '')] : []),
@@ -213,6 +216,7 @@ function redraw() {
 }
 
 const handlers: Handlers = {
+  clock: setClock,
   update(u: Update) {
     if (view?.version !== u.view.version) {
       const discard = u.view.phase === 'discard' && u.view.pendingDiscards[u.view.you] ? ui.discard : {};
@@ -240,7 +244,7 @@ const handlers: Handlers = {
       if (rolled) setTimeout(show, 800);
       else show();
     }
-    seconds = u.secondsLeft;
+    setClock(u.secondsLeft);
     log = [...u.log.slice().reverse(), ...log].slice(0, 30);
     $('menu').hidden = true;
     $('game').hidden = false;
@@ -264,20 +268,19 @@ const handlers: Handlers = {
   },
 };
 
+// Worked out from the end time, so a slowed or sleeping tab does not drift.
 setInterval(() => {
-  if (seconds !== undefined && seconds > 0 && view?.phase !== 'over') {
-    seconds--;
-    const meta = document.querySelector('.meta');
-    if (meta) meta.textContent = meta.textContent!.replace(/\d+s left/, `${seconds}s left`);
-  }
-}, 1000);
+  const left = secondsLeft();
+  const meta = document.querySelector('#panel .meta');
+  if (meta && left !== undefined && view?.phase !== 'over') meta.textContent = meta.textContent!.replace(/\d+s left/, `${left}s left`);
+}, 500);
 
 function leave() {
   session?.close();
   session = null;
   view = null;
   resetMusic();
-  seconds = undefined;
+  endsAt = undefined;
   log = [];
   ui = freshPanel();
   openOverlay(null);

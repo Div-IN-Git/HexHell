@@ -12,8 +12,12 @@ const rng = (max: number) => randomInt(max);
 
 export const CODE = /^[A-Z0-9]{6}$/;
 
+/** At most one live room per code, so a match can never run twice. */
+const live = new Map<string, MatchRoom>();
+
 export class MatchRoom extends Room {
-  maxClients = 4;
+  // No maxClients: Colyseus locks a full room, and joinOrCreate would then open a second
+  // copy of the match for a player rejoining. onJoin limits the table to four seats.
   maxMessagesPerSecond = 10;
 
   private code = '';
@@ -27,6 +31,8 @@ export class MatchRoom extends Room {
 
   onCreate(options: { code?: unknown }) {
     if (typeof options.code !== 'string' || !CODE.test(options.code)) throw new Error('Invalid room code');
+    // Refusing makes the client try again, by which time it finds the existing room.
+    if (live.has(options.code)) throw new Error('Room is busy, retrying');
     this.code = options.code;
     const saved = load(this.code);
     // Matches saved under older rules cannot be resumed.
@@ -36,7 +42,21 @@ export class MatchRoom extends Room {
     this.onMessage('start', (client, data: { bots?: unknown }) => this.start(client, Number(data?.bots ?? 0)));
     this.onMessage('colour', (client, data: { colour?: unknown }) => this.recolour(client, data?.colour));
     this.onMessage('cmd', (client, data: { id?: unknown; version?: unknown; command?: Command }) => this.handle(client, data));
+    this.onMessage('sync', (client, data: { version?: unknown }) => this.sync(client, data?.version));
     this.clock.setInterval(() => this.tick(), BOT_MS);
+    live.set(this.code, this);
+  }
+
+  onDispose() {
+    if (live.get(this.code) === this) live.delete(this.code);
+  }
+
+  /** A client's heartbeat. Anyone who has fallen behind gets the whole state again. */
+  private sync(client: Client, version: unknown) {
+    const seat = this.seatOf.get(client.sessionId);
+    if (seat === undefined) return;
+    if (version !== (this.match.state?.version ?? 'lobby')) this.sendState(client, seat, []);
+    else client.send('pong', { secondsLeft: this.match.state ? this.secondsLeft() : undefined });
   }
 
   onJoin(client: Client, options: { name?: unknown; token?: unknown; colour?: unknown; devTokens?: unknown }) {
@@ -104,7 +124,10 @@ export class MatchRoom extends Room {
     this.seen.add(key);
     // Discards and trade answers arrive from several players at once, so they skip the version check.
     const shared = data.command.type === 'discard' || data.command.type === 'respondTrade';
-    if (!shared && data.version !== state.version) return void client.send('problem', 'The board changed, try again');
+    if (!shared && data.version !== state.version) {
+      this.sendState(client, seat, []);
+      return void client.send('problem', 'The board changed, try again');
+    }
     const error = this.perform(seat, data.command);
     if (error) client.send('problem', error);
   }
@@ -129,6 +152,7 @@ export class MatchRoom extends Room {
   private tick() {
     const state = this.match.state;
     if (!state || state.phase === 'over' || this.seatOf.size === 0 || Date.now() < this.holdUntil) return;
+    this.syncClock(); // a reopened match has no deadline yet, which must not count as expired
     for (let i = 0; i < state.players.length; i++) {
       const seat = (state.turn + 1 + i) % state.players.length;
       const away = this.awaySince.get(seat);
@@ -141,20 +165,32 @@ export class MatchRoom extends Room {
     }
   }
 
-  private broadcastState(events: GameEvent[]) {
+  /** Starts a fresh countdown whenever someone new has to act. */
+  private syncClock() {
     const state = this.match.state;
-    if (state) {
-      const key = `${state.turn}:${state.turnNumber}:${state.setupStep}:${state.phase === 'discard'}`;
-      if (key !== this.turnKey) {
-        this.turnKey = key;
-        this.deadline = Date.now() + TURN_MS;
-      }
-    }
+    if (!state) return;
+    const key = `${state.turn}:${state.turnNumber}:${state.setupStep}:${state.phase === 'discard'}`;
+    if (key === this.turnKey) return;
+    this.turnKey = key;
+    this.deadline = Date.now() + TURN_MS;
+  }
+
+  private secondsLeft() {
+    return Math.max(0, Math.round((this.deadline - Date.now()) / 1000));
+  }
+
+  private broadcastState(events: GameEvent[]) {
+    this.syncClock();
     for (const client of this.clients) {
       const seat = this.seatOf.get(client.sessionId);
-      if (seat === undefined) continue;
-      if (!state) client.send('lobby', { code: this.code, you: seat, names: this.match.seats.map((s) => s.name), colours: assignColours(this.match.seats.map((s) => s.colour)), devTokens: !!this.match.devTokens });
-      else client.send('view', { view: viewFor(state, seat), log: eventsFor(events, seat), gains: gainsFor(events, seat), secondsLeft: Math.max(0, Math.round((this.deadline - Date.now()) / 1000)) });
+      if (seat !== undefined) this.sendState(client, seat, events);
     }
+  }
+
+  private sendState(client: Client, seat: number, events: GameEvent[]) {
+    const state = this.match.state;
+    this.syncClock();
+    if (!state) client.send('lobby', { code: this.code, you: seat, names: this.match.seats.map((s) => s.name), colours: assignColours(this.match.seats.map((s) => s.colour)), devTokens: !!this.match.devTokens });
+    else client.send('view', { view: viewFor(state, seat), log: eventsFor(events, seat), gains: gainsFor(events, seat), secondsLeft: this.secondsLeft() });
   }
 }

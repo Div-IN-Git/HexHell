@@ -53,8 +53,9 @@ Pick one on the home screen. Online, the room creator's choice applies.
 | --- | --- | --- |
 | Small | 16 (10 + three of 2) | 7 |
 | Medium (default) | 31 (19 + three of 4) | 10 |
-| Large | 97 (61 + six of 6) | 18 |
-| Extra large | 127 (91 + six of 6) | 22 |
+| Large | 64 (37 + three of 4 and three of 5) | 13 |
+| Extra large | 97 (61 + six of 6) | 18 |
+| Jumbo | 127 (91 + six of 6) | 22 |
 
 Costs, piece limits, the bank and the winning score are the same on every size. On the bigger maps, use + to zoom and scroll to move around.
 
@@ -80,7 +81,7 @@ Costs, piece limits, the bank and the winning score are the same on every size. 
 - Online turns have 90 seconds. A player away for 2 minutes is played by a bot until they return.
 
 ## Status
-**Done:** player colour choice (12), the rules above, random fair maps in four sizes with a main island and small islands, ships, copper and coal, bots, pass-and-play, private rooms, hidden hands, rejoin, saving matches to disk.
+**Done:** player colour choice (12), the rules above, random fair maps in five sizes with a main island and small islands, ships, copper and coal, bots, pass-and-play, private rooms, hidden hands, rejoin, saving matches to disk.
 
 **Not built yet:** military, ship movement and naval combat, undiscovered islands, industry and advanced resources, events and cards, preset map, accounts, matchmaking, PostgreSQL.
 

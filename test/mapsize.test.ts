@@ -5,7 +5,7 @@ import {
 import { playGame } from '../tools/sim/play';
 
 const landCount = (b: Board) => b.tiles.filter((t) => t.island !== null).length;
-const LAND: Record<MapSize, number> = { small: 16, medium: 31, large: 97, xlarge: 127 };
+const LAND: Record<MapSize, number> = { small: 16, medium: 31, large: 64, xlarge: 97, jumbo: 127 };
 
 describe.each(MAP_SIZES)('%s map', (size) => {
   it('has the right size, fair numbers and separate reachable islands', () => {

@@ -49,17 +49,20 @@ function layout(size: MapSize): { radius: number; land: Map<string, number> } {
     }
     return { radius: 4, land };
   }
-  // Large maps: six islands, each 4 hexes along one ring and 2 more behind them.
-  const main = size === 'large' ? 4 : 5;
+  // Large maps: six islands, each a short run along one ring with a little more behind it.
+  const main = { large: 3, xlarge: 4, jumbo: 5 }[size];
+  const along = size === 'large' ? 3 : 4;
   disc(main);
   const near = ring(main + 2);
   const far = ring(main + 3);
   for (let isle = 0; isle < 6; isle++) {
-    const start = isle * (main + 2) + Math.floor((main + 2 - 4) / 2);
-    const front = near.slice(start, start + 4);
-    const [mq, mr] = [(front[1][0] + front[2][0]) / 2, (front[1][1] + front[2][1]) / 2];
+    const start = isle * (main + 2) + Math.floor((main + 2 - along) / 2);
+    const front = near.slice(start, start + along);
+    const [mq, mr] = [(front[0][0] + front[along - 1][0]) / 2, (front[0][1] + front[along - 1][1]) / 2];
     const off = ([q, r]: Hex) => Math.abs(Math.atan2(Math.sin(angleOf(q, r) - angleOf(mq, mr)), Math.cos(angleOf(q, r) - angleOf(mq, mr))));
-    put(isle + 1, [...front, ...[...far].sort((a, b) => off(a) - off(b)).slice(0, 2)]);
+    // Large alternates islands of 4 and 5; the bigger maps use 6 throughout.
+    const behind = size === 'large' ? 1 + (isle % 2) : 2;
+    put(isle + 1, [...front, ...[...far].sort((a, b) => off(a) - off(b)).slice(0, behind)]);
   }
   return { radius: main + 3, land };
 }
@@ -173,7 +176,7 @@ export function generateBoard(rng: Rng, size: MapSize = 'medium'): Board {
   for (let attempt = 0; attempt < 20000; attempt++) {
     fill(main, spec.main, MAIN_NUMBERS);
     fill(isles, spec.isles, ISLE_NUMBERS);
-    if (size === 'large' || size === 'xlarge') {
+    if (size !== 'small' && size !== 'medium') {
       separateHot(main, neighbours, base.tiles, rng);
       separateHot(isles, neighbours, base.tiles, rng);
     }
